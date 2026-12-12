@@ -348,6 +348,10 @@
           "transcribe_with_post_process": {
             "name": "Utófeldolgozás billentyűparancsa",
             "description": "Opcionális: külön billentyűparancs, amely az átiratra mindig AI-alapú utófeldolgozást alkalmaz."
+          },
+          "send_partial": {
+            "name": "Send Partial Shortcut (Alpha)",
+            "description": "Transcribes and pastes speech so far while keeping recording active."
           }
         },
         "errors": {
@@ -984,7 +988,8 @@
   "overlay": {
     "transcribing": "Átírás...",
     "processing": "Feldolgozás...",
-    "loadingModel": "Modell betöltése..."
+    "loadingModel": "Modell betöltése...",
+    "sendPartial": "Send so far (keep recording)"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} 1 billentyűparancsot blokkolhat",
@@ -996,5 +1001,9 @@
     "learnMore": "Megoldás",
     "recorderBlocked": "Most nem lehet billentyűparancsot rögzíteni: a macOS Biztonságos bevitele blokkolja a billentyűeseményeket. Előbb szüntesd meg a Biztonságos bevitel okozta problémát.",
     "dismiss": "Elrejtés"
+  },
+  "app": {
+    "alphaBadge": "ALPHA",
+    "alphaTooltip": "Experimental Alpha build (includes mid-recording partial send)."
   }
 }

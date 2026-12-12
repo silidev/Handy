@@ -1,4 +1,4 @@
-use std::sync::{mpsc, Arc};
+use std::sync::{mpsc, Arc, Mutex};
 
 use handy_recorder::{AudioChunk, Sink};
 
@@ -78,6 +78,30 @@ pub struct CapturedAudio {
     pub vad: CaptureVad,
 }
 
+/// Thread-safe, drainable sample buffer shared between [`CaptureSink`] and the
+/// audio manager so mid-recording partial sends can take accumulated audio
+/// without stopping the microphone stream.
+#[derive(Clone, Default)]
+pub struct SampleBuffer(Arc<Mutex<Vec<f32>>>);
+
+impl SampleBuffer {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn push(&self, frame: &[f32]) {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend_from_slice(frame);
+    }
+
+    pub fn drain(&self) -> Vec<f32> {
+        let mut guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        std::mem::take(&mut *guard)
+    }
+}
+
 /// One recording's consumer of 16 kHz mono audio from handy-recorder. Runs on
 /// the recorder's delivery thread, never the real-time audio thread, so it
 /// can run VAD inline. Chunks are exactly one VAD frame long.
@@ -90,7 +114,7 @@ pub struct CaptureSink {
     /// Signalled on the first chunk: the device is delivering audio. Silence
     /// counts; readiness is not speech.
     ready: Option<mpsc::Sender<()>>,
-    samples: Vec<f32>,
+    samples: SampleBuffer,
     heard_sound: bool,
 }
 
@@ -126,9 +150,15 @@ impl CaptureSink {
             on_levels,
             on_audio,
             ready: Some(ready),
-            samples: Vec::new(),
+            samples: SampleBuffer::new(),
             heard_sound: false,
         }
+    }
+
+    /// Returns a clone of the shared drainable sample buffer for mid-recording
+    /// partial sends.
+    pub fn sample_buffer(&self) -> SampleBuffer {
+        self.samples.clone()
     }
 
     /// The detector, from a sink that never recorded (its start failed).
@@ -156,15 +186,15 @@ impl CaptureSink {
             }
         }
         CapturedAudio {
-            samples: self.samples,
+            samples: self.samples.drain(),
             // `ready` is spent on the first chunk, so `None` means audio came.
             input_silent: self.ready.is_none() && !self.heard_sound,
             vad: self.vad,
         }
     }
 
-    fn emit(samples: &mut Vec<f32>, on_audio: &AudioFrameCallback, frame: &[f32]) {
-        samples.extend_from_slice(frame);
+    fn emit(samples: &SampleBuffer, on_audio: &AudioFrameCallback, frame: &[f32]) {
+        samples.push(frame);
         on_audio(frame);
     }
 }
@@ -185,7 +215,7 @@ impl Sink for CaptureSink {
         }
 
         if self.policy == VadPolicy::Disabled {
-            Self::emit(&mut self.samples, &self.on_audio, real);
+            Self::emit(&self.samples, &self.on_audio, real);
             return;
         }
 
@@ -197,7 +227,7 @@ impl Sink for CaptureSink {
             .push_frame(chunk.samples)
             .unwrap_or(VadFrame::Speech(chunk.samples))
         {
-            VadFrame::Speech(frame) => Self::emit(&mut self.samples, &self.on_audio, frame),
+            VadFrame::Speech(frame) => Self::emit(&self.samples, &self.on_audio, frame),
             VadFrame::Noise => {}
         }
     }

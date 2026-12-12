@@ -58,8 +58,8 @@ pub fn handle_shortcut_event(
         return;
     };
 
-    // Cancel binding: only fires when recording and key is pressed
-    if binding_id == "cancel" {
+    // Recording-only bindings: only fire when recording and key is pressed
+    if super::is_recording_only_binding(binding_id) {
         let audio_manager = app.state::<Arc<AudioRecordingManager>>();
         if audio_manager.is_recording() && is_pressed {
             action.start(app, binding_id, hotkey_string);

@@ -348,6 +348,10 @@
           "transcribe_with_post_process": {
             "name": "Бърз клавиш за постобработка",
             "description": "По избор: отделна комбинация, която винаги прилага ИИ постобработка върху транскрипцията."
+          },
+          "send_partial": {
+            "name": "Send Partial Shortcut (Alpha)",
+            "description": "Transcribes and pastes speech so far while keeping recording active."
           }
         },
         "errors": {
@@ -984,7 +988,8 @@
   "overlay": {
     "transcribing": "Транскрибиране...",
     "processing": "Обработка...",
-    "loadingModel": "Зареждане на модела..."
+    "loadingModel": "Зареждане на модела...",
+    "sendPartial": "Send so far (keep recording)"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} може да блокира 1 бърз клавиш",
@@ -996,5 +1001,9 @@
     "learnMore": "Как да поправите това",
     "recorderBlocked": "В момента не могат да се записват бързи клавиши — Secure Input на macOS блокира клавишните събития. Първо отстранете предупреждението за Secure Input.",
     "dismiss": "Отхвърляне"
+  },
+  "app": {
+    "alphaBadge": "ALPHA",
+    "alphaTooltip": "Experimental Alpha build (includes mid-recording partial send)."
   }
 }

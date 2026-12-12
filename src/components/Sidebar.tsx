@@ -94,7 +94,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <div className="flex flex-col w-40 h-full border-e border-line items-center px-2">
-      <HandyTextLogo width={120} className="m-4" />
+      <HandyTextLogo width={120} className="mt-4 mb-2" />
+      <div
+        className="mb-3 px-3 py-1 rounded-md bg-amber-500 text-black font-extrabold text-xs tracking-widest uppercase shadow-sm select-none"
+        title={t("app.alphaTooltip")}
+      >
+        {t("app.alphaBadge")}
+      </div>
       <div className="flex flex-col w-full items-center gap-1 pt-2 border-t border-line">
         {availableSections.map((section) => {
           const Icon = section.icon;

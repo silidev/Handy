@@ -23,7 +23,7 @@ use anyhow::Result;
 use chunked::{ChunkSetup, ChunkedDecode};
 use live::LiveSession;
 use log::{debug, error, info, warn};
-use policy::{batch_decode, live_decode, BatchDecode, ModelTraits};
+use policy::{batch_decode, live_decode, BatchDecode, LiveDecode, ModelTraits};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -105,6 +105,12 @@ pub struct StreamPhaseEvent {
 /// is processed before finalize runs.
 enum StreamCmd {
     Feed(Vec<f32>),
+    /// Flush the live decode so far and reply with what it decoded, then
+    /// immediately start a fresh live decode session so recording can continue.
+    Flush {
+        reply: mpsc::Sender<StreamFinalizeReply>,
+        samples: usize,
+    },
     /// Flush the live decode and reply with what it decoded, or `None` if
     /// there is no usable live result (caller should fall back to batch
     /// transcription). `Err(Cancelled)` if the finalize itself was cancelled.
@@ -116,6 +122,8 @@ enum StreamCmd {
     },
     Cancel,
 }
+
+pub(crate) struct LiveFlushHandle(mpsc::Receiver<StreamFinalizeReply>);
 
 type StreamFinalizeReply = Result<Option<RunOutcome>, EngineError>;
 
@@ -890,12 +898,13 @@ impl TranscriptionManager {
             ModelTraits::of(&info),
             get_settings(&self.app_handle).long_form_chunking,
         );
-        let Some(mut session) = LiveSession::begin(self, mode, &info, &model_id) else {
+        let mut session = LiveSession::begin(self, mode, &info, &model_id);
+        if session.is_none() {
             // Nothing to decode live: the recording is transcribed in batch.
             self.router.clear();
             drain_until_finalize(rx);
             return;
-        };
+        }
         self.touch_activity();
 
         while let Ok(cmd) = rx.recv() {
@@ -906,10 +915,36 @@ impl TranscriptionManager {
                         continue;
                     }
                     self.touch_activity();
-                    session.feed(pcm);
+                    if let Some(active) = session.as_mut() {
+                        active.feed(pcm);
+                    }
+                }
+                StreamCmd::Flush { reply, samples } => {
+                    if let Some(active) = session.take() {
+                        let _ = reply.send(active.finish(samples));
+                    } else {
+                        let _ = reply.send(Ok(None));
+                    }
+                    if cancelled.load(Ordering::Acquire) {
+                        return;
+                    }
+                    if mode == LiveDecode::Stream {
+                        emit_stream_text(&self.app_handle, "", "");
+                    }
+                    session = LiveSession::begin(self, mode, &info, &model_id);
+                    if session.is_none() {
+                        self.router.clear();
+                        drain_until_finalize(rx);
+                        return;
+                    }
+                    self.touch_activity();
                 }
                 StreamCmd::Finalize { reply, samples } => {
-                    let _ = reply.send(session.finish(samples));
+                    if let Some(active) = session.take() {
+                        let _ = reply.send(active.finish(samples));
+                    } else {
+                        let _ = reply.send(Ok(None));
+                    }
                     return;
                 }
                 // Dropping the session resets the worker's stream.
@@ -919,6 +954,44 @@ impl TranscriptionManager {
         // The channel closed without finalize/cancel; dropping the session
         // resets the worker's stream. `_worker` drops after, clearing this
         // worker's flags.
+    }
+
+    /// Enqueues a mid-recording flush on the active live stream without closing
+    /// the router, so subsequent audio frames continue into a fresh session.
+    pub(crate) fn enqueue_live_flush(&self, recorded_samples: usize) -> Option<LiveFlushHandle> {
+        let route_guard = self.router.route.lock().unwrap();
+        let route = route_guard.as_ref()?;
+        let (reply_tx, reply_rx) = mpsc::channel();
+        if route
+            .tx
+            .send(StreamCmd::Flush {
+                reply: reply_tx,
+                samples: recorded_samples,
+            })
+            .is_err()
+        {
+            return None;
+        }
+        Some(LiveFlushHandle(reply_rx))
+    }
+
+    /// Completes a partial recording segment using its flushed live result (if
+    /// any) or falling back to batch transcription.
+    pub(crate) fn complete_partial(
+        &self,
+        samples: Vec<f32>,
+        live_rx: Option<LiveFlushHandle>,
+    ) -> Result<Transcription> {
+        let started = Instant::now();
+        let live = match live_rx {
+            Some(LiveFlushHandle(rx)) => match rx.recv() {
+                Ok(Ok(outcome)) => outcome,
+                Ok(Err(e)) => return Err(e.into()),
+                Err(_) => None,
+            },
+            None => None,
+        };
+        self.complete(started, samples, live)
     }
 
     /// Flush the live decode (a stream, or chunks decoded while recording)
@@ -1830,6 +1903,9 @@ fn drain_until_finalize(rx: mpsc::Receiver<StreamCmd>) {
     while let Ok(cmd) = rx.recv() {
         match cmd {
             StreamCmd::Feed(_) => {}
+            StreamCmd::Flush { reply, .. } => {
+                let _ = reply.send(Ok(None));
+            }
             StreamCmd::Finalize { reply, .. } => {
                 let _ = reply.send(Ok(None));
                 break;

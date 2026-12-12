@@ -348,6 +348,10 @@
           "transcribe_with_post_process": {
             "name": "Snabbkommando för efterbearbetning",
             "description": "Valfritt: En dedikerad snabbknapp som alltid tillämpar AI-efterbearbetning på din transkription."
+          },
+          "send_partial": {
+            "name": "Send Partial Shortcut (Alpha)",
+            "description": "Transcribes and pastes speech so far while keeping recording active."
           }
         },
         "errors": {
@@ -984,7 +988,8 @@
   "overlay": {
     "transcribing": "Transkriberar...",
     "processing": "Bearbetar...",
-    "loadingModel": "Laddar modell..."
+    "loadingModel": "Laddar modell...",
+    "sendPartial": "Send so far (keep recording)"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} kanske blockerar 1 kortkommando",
@@ -996,5 +1001,9 @@
     "learnMore": "Så här löser du det",
     "recorderBlocked": "Det går inte att spela in kortkommandon just nu — macOS Secure Input blockerar tangenthändelser. Lös varningen om Secure Input först.",
     "dismiss": "Avfärda"
+  },
+  "app": {
+    "alphaBadge": "ALPHA",
+    "alphaTooltip": "Experimental Alpha build (includes mid-recording partial send)."
   }
 }

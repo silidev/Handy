@@ -348,6 +348,10 @@
           "transcribe_with_post_process": {
             "name": "קיצור לעיבוד משלים",
             "description": "אופציונלי: קיצור מקשים ייעודי שתמיד מפעיל עיבוד AI על התמלול."
+          },
+          "send_partial": {
+            "name": "Send Partial Shortcut (Alpha)",
+            "description": "Transcribes and pastes speech so far while keeping recording active."
           }
         },
         "errors": {
@@ -984,7 +988,8 @@
   "overlay": {
     "transcribing": "מתמלל...",
     "processing": "מעבד...",
-    "loadingModel": "טוען מודל..."
+    "loadingModel": "טוען מודל...",
+    "sendPartial": "Send so far (keep recording)"
   },
   "secureInput": {
     "blockedWithCulprit_one": "ייתכן ש-{{name}} חוסם קיצור דרך אחד",
@@ -996,5 +1001,9 @@
     "learnMore": "איך לתקן את זה",
     "recorderBlocked": "לא ניתן להקליט קיצורים כרגע — Secure Input של macOS חוסם אירועי מקשים. פתור תחילה את אזהרת Secure Input.",
     "dismiss": "התעלם"
+  },
+  "app": {
+    "alphaBadge": "ALPHA",
+    "alphaTooltip": "Experimental Alpha build (includes mid-recording partial send)."
   }
 }

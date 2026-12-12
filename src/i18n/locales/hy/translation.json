@@ -348,6 +348,10 @@
           "transcribe_with_post_process": {
             "name": "Հետմշակման արագ ստեղն",
             "description": "Ընտրովի՝ առանձին արագ ստեղն, որը միշտ կատարում է ձեր տառադարձման ԱԲ հետմշակումը։"
+          },
+          "send_partial": {
+            "name": "Send Partial Shortcut (Alpha)",
+            "description": "Transcribes and pastes speech so far while keeping recording active."
           }
         },
         "errors": {
@@ -984,7 +988,8 @@
   "overlay": {
     "transcribing": "Տառադարձվում է…",
     "processing": "Մշակվում է…",
-    "loadingModel": "Բեռնվում է մոդելը…"
+    "loadingModel": "Բեռնվում է մոդելը…",
+    "sendPartial": "Send so far (keep recording)"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}}-ը կարող է արգելափակել 1 դյուրանցում",
@@ -996,5 +1001,9 @@
     "learnMore": "Ինչպես ուղղել",
     "recorderBlocked": "Այս պահին հնարավոր չէ գրանցել դյուրանցումներ — macOS-ի Secure Input-ն արգելափակում է ստեղների իրադարձությունները։ Նախ լուծեք Secure Input-ի խնդիրը։",
     "dismiss": "Փակել"
+  },
+  "app": {
+    "alphaBadge": "ALPHA",
+    "alphaTooltip": "Experimental Alpha build (includes mid-recording partial send)."
   }
 }

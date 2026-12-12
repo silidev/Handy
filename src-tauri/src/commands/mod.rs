@@ -18,6 +18,12 @@ pub fn cancel_operation(app: AppHandle) {
 
 #[tauri::command]
 #[specta::specta]
+pub fn send_partial_recording(app: AppHandle) -> bool {
+    crate::partial_send::trigger_partial_send(&app)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn is_portable() -> bool {
     crate::portable::is_portable()
 }

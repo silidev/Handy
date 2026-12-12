@@ -19,6 +19,7 @@ mod managers;
 mod memory;
 mod notices;
 mod overlay;
+mod partial_send;
 mod paste_tx;
 pub mod portable;
 #[cfg(target_os = "linux")]
@@ -761,6 +762,7 @@ pub fn run(cli_args: CliArgs) {
             show_main_window_command,
             is_no_tray_flag_set,
             commands::cancel_operation,
+            commands::send_partial_recording,
             commands::is_portable,
             commands::is_update_checks_locked,
             commands::get_app_dir_path,
@@ -833,6 +835,7 @@ pub fn run(cli_args: CliArgs) {
             transcription_coordinator::RecordingStateEvent,
             actions::TranscriptionCompleteEvent,
             notices::NoticesChanged,
+            partial_send::PartialSendStateEvent,
         ]);
 
     #[cfg(debug_assertions)] // <- Only export on non-release builds

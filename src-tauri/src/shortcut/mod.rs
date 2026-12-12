@@ -60,14 +60,23 @@ pub fn init_shortcuts(app: &AppHandle) {
     }
 }
 
-/// Whether the recording lifecycle currently wants the cancel shortcut.
+/// Bindings that are only active while a recording is in progress and are
+/// registered/unregistered dynamically with the recording lifecycle.
+pub(crate) fn is_recording_only_binding(id: &str) -> bool {
+    matches!(id, "cancel" | "send_partial")
+}
+
+/// Whether the recording lifecycle currently wants the dynamic recording-only
+/// shortcuts (`cancel`, `send_partial`).
 /// Written synchronously by start/stop, so it always holds the latest request.
 static CANCEL_REQUESTED: AtomicBool = AtomicBool::new(false);
 
-/// Whether the cancel shortcut is actually registered with the backend.
-/// The lock also serializes reconciliation passes.
+/// Whether each dynamic recording-only shortcut is actually registered with the
+/// backend. Each lock also serializes reconciliation passes.
 #[cfg(not(target_os = "linux"))]
 static CANCEL_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
+#[cfg(not(target_os = "linux"))]
+static SEND_PARTIAL_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
 
 /// Register the cancel shortcut (called when recording starts)
 pub fn register_cancel_shortcut(app: &AppHandle) {
@@ -99,8 +108,37 @@ fn schedule_cancel_reconcile(app: &AppHandle) {
     });
 }
 
+#[cfg(not(target_os = "linux"))]
+fn reconcile_dynamic_binding(
+    app: &AppHandle,
+    binding_id: &str,
+    requested: bool,
+    registered_lock: &std::sync::Mutex<bool>,
+) {
+    let mut registered = registered_lock.lock().unwrap_or_else(|e| e.into_inner());
+    if requested == *registered {
+        return;
+    }
+
+    let Some(binding) = get_settings(app).bindings.get(binding_id).cloned() else {
+        return;
+    };
+
+    if requested {
+        match register_shortcut(app, binding) {
+            Ok(()) => *registered = true,
+            Err(e) => error!("Failed to register {} shortcut: {}", binding_id, e),
+        }
+    } else {
+        match unregister_shortcut(app, binding) {
+            Ok(()) => *registered = false,
+            Err(e) => error!("Failed to unregister {} shortcut: {}", binding_id, e),
+        }
+    }
+}
+
 fn reconcile_cancel_shortcut(app: &AppHandle) {
-    // Cancel shortcut is disabled on Linux due to instability with dynamic shortcut registration
+    // Recording-only shortcuts are disabled on Linux due to instability with dynamic shortcut registration
     #[cfg(target_os = "linux")]
     {
         let _ = app;
@@ -109,27 +147,9 @@ fn reconcile_cancel_shortcut(app: &AppHandle) {
 
     #[cfg(not(target_os = "linux"))]
     {
-        let mut registered = CANCEL_REGISTERED.lock().unwrap_or_else(|e| e.into_inner());
         let requested = CANCEL_REQUESTED.load(Ordering::SeqCst);
-        if requested == *registered {
-            return;
-        }
-
-        let Some(cancel_binding) = get_settings(app).bindings.get("cancel").cloned() else {
-            return;
-        };
-
-        if requested {
-            match register_shortcut(app, cancel_binding) {
-                Ok(()) => *registered = true,
-                Err(e) => error!("Failed to register cancel shortcut: {}", e),
-            }
-        } else {
-            match unregister_shortcut(app, cancel_binding) {
-                Ok(()) => *registered = false,
-                Err(e) => error!("Failed to unregister cancel shortcut: {}", e),
-            }
-        }
+        reconcile_dynamic_binding(app, "cancel", requested, &CANCEL_REGISTERED);
+        reconcile_dynamic_binding(app, "send_partial", requested, &SEND_PARTIAL_REGISTERED);
     }
 }
 
@@ -205,20 +225,20 @@ pub fn change_binding(
         }
     };
 
-    // If this is the cancel binding, just update the settings and return
-    // It's managed dynamically, so we don't register/unregister here
-    if id == "cancel" {
-        if let Some(mut b) = settings.bindings.get(&id).cloned() {
-            b.current_binding = binding;
-            settings.bindings.insert(id.clone(), b.clone());
-            settings::write_settings(&app, settings);
+    // Recording-only bindings are managed dynamically, so we don't register/unregister here.
+    if is_recording_only_binding(&id) {
+        let mut b = binding_to_modify;
+        b.current_binding = binding;
+        settings.bindings.insert(id.clone(), b.clone());
+        settings::write_settings(&app, settings);
+        if id == "cancel" {
             crate::secure_input::reconcile_fallback(&app);
-            return Ok(BindingResponse {
-                success: true,
-                binding: Some(b.clone()),
-                error: None,
-            });
         }
+        return Ok(BindingResponse {
+            success: true,
+            binding: Some(b),
+            error: None,
+        });
     }
 
     // Unregister the existing binding
@@ -290,7 +310,7 @@ pub fn reset_binding(app: AppHandle, id: String) -> Result<BindingResponse, Stri
 /// by the recording lifecycle.
 pub fn suspend_all_shortcuts(app: &AppHandle) {
     for (id, binding) in settings::get_bindings(app) {
-        if id == "cancel" {
+        if is_recording_only_binding(&id) {
             continue;
         }
         if let Err(e) = unregister_shortcut(app, binding) {
@@ -308,7 +328,7 @@ pub fn suspend_all_shortcuts(app: &AppHandle) {
 pub fn resume_all_shortcuts(app: &AppHandle) {
     let settings = get_settings(app);
     for (id, binding) in &settings.bindings {
-        if id == "cancel" {
+        if is_recording_only_binding(id) {
             continue;
         }
         if id == "transcribe_with_post_process" && !settings.post_process_enabled {
@@ -471,8 +491,8 @@ fn unregister_all_shortcuts(app: &AppHandle, implementation: KeyboardImplementat
     let bindings = settings::get_bindings(app);
 
     for (id, binding) in bindings {
-        // Skip cancel shortcut as it's dynamically registered
-        if id == "cancel" {
+        // Skip recording-only shortcuts as they're dynamically registered
+        if is_recording_only_binding(&id) {
             continue;
         }
 
@@ -501,8 +521,8 @@ fn register_all_shortcuts_for_implementation(
     let mut current_settings = settings::get_settings(app);
 
     for (id, default_binding) in &default_bindings {
-        // Skip cancel shortcut as it's dynamically registered
-        if id == "cancel" {
+        // Skip recording-only shortcuts as they're dynamically registered
+        if is_recording_only_binding(id) {
             continue;
         }
 
@@ -1569,5 +1589,15 @@ mod tests {
             assert!(key.parse::<Shortcut>().is_ok(), "Tauri rejected {key}");
             assert!(key.parse::<Hotkey>().is_ok(), "HandyKeys rejected {key}");
         }
+    }
+
+    #[test]
+    fn recording_only_bindings_match_cancel_and_send_partial() {
+        assert!(super::is_recording_only_binding("cancel"));
+        assert!(super::is_recording_only_binding("send_partial"));
+        assert!(!super::is_recording_only_binding("transcribe"));
+        assert!(!super::is_recording_only_binding(
+            "transcribe_with_post_process"
+        ));
     }
 }

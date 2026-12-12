@@ -897,9 +897,34 @@ fn sends_keys(paste_method: PasteMethod) -> bool {
     }
 }
 
+/// Per-call overrides for [`paste_with_options`], used by mid-recording partial
+/// sends to always append a space and suppress auto-submit.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PasteOptions {
+    pub auto_submit_override: Option<bool>,
+    pub append_trailing_space_override: Option<bool>,
+}
+
+fn apply_trailing_space(text: String, append_trailing_space: bool) -> String {
+    if append_trailing_space && !text.is_empty() && !text.ends_with(char::is_whitespace) {
+        format!("{text} ")
+    } else {
+        text
+    }
+}
+
 /// Pastes `text` into the focused app. Call from a worker thread, never the main
 /// thread: it sleeps between steps (input injection hops via `with_enigo`).
 pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String> {
+    paste_with_options(text, app_handle, PasteOptions::default())
+}
+
+/// Pastes `text` into the focused app with optional per-call overrides.
+pub fn paste_with_options(
+    text: String,
+    app_handle: AppHandle,
+    options: PasteOptions,
+) -> Result<PasteOutcome, String> {
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let settings = get_settings(&app_handle);
 
@@ -908,7 +933,7 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String
     // paste still runs as usual; only what Handy reports changes.
     let blocked =
         sends_keys(settings.paste_method) && crate::utils::foreground_window_is_elevated();
-    let result = paste_as_configured(text, app_handle, settings);
+    let result = paste_as_configured(text, app_handle, settings, options);
     if !blocked {
         return result.map(|()| PasteOutcome::Pasted);
     }
@@ -922,17 +947,18 @@ fn paste_as_configured(
     text: String,
     app_handle: AppHandle,
     settings: AppSettings,
+    options: PasteOptions,
 ) -> Result<(), String> {
     let paste_method = settings.paste_method;
     let paste_delay_ms = settings.paste_delay_ms;
     let paste_delay_after_ms = settings.paste_delay_after_ms;
+    let append_trailing_space = options
+        .append_trailing_space_override
+        .unwrap_or(settings.append_trailing_space);
+    let auto_submit = options.auto_submit_override.unwrap_or(settings.auto_submit);
 
-    // Append trailing space if setting is enabled
-    let text = if settings.append_trailing_space {
-        format!("{} ", text)
-    } else {
-        text
-    };
+    // Append trailing space if enabled or overridden
+    let text = apply_trailing_space(text, append_trailing_space);
 
     info!(
         "Using paste method: {:?}, delay before: {}ms, delay after: {}ms",
@@ -963,7 +989,7 @@ fn paste_as_configured(
                 // Runs entirely on the main thread, as it requires.
                 let (text, app) = (text.clone(), app_handle.clone());
                 let (auto_submit, auto_submit_key, clipboard_handling) = (
-                    settings.auto_submit,
+                    auto_submit,
                     settings.auto_submit_key,
                     settings.clipboard_handling,
                 );
@@ -1003,7 +1029,7 @@ fn paste_as_configured(
         }
     }
 
-    if should_send_auto_submit(settings.auto_submit, paste_method) {
+    if should_send_auto_submit(auto_submit, paste_method) {
         std::thread::sleep(Duration::from_millis(50));
         let auto_submit_key = settings.auto_submit_key;
         if let Err(error) = with_enigo(&app_handle, move |enigo| {
@@ -1187,5 +1213,28 @@ e.g. 28:1 28:0 means pressing on the Enter button on a standard US keyboard.
             .expect("external script should return without waiting for its child");
         fs::remove_file(script_path).expect("remove external script");
         assert!(result.is_ok());
+    }
+
+    #[test]
+    fn trailing_space_appends_only_when_non_empty_and_not_already_whitespace() {
+        assert_eq!(apply_trailing_space("hello".into(), true), "hello ");
+        assert_eq!(apply_trailing_space("hello ".into(), true), "hello ");
+        assert_eq!(apply_trailing_space("hello\n".into(), true), "hello\n");
+        assert_eq!(apply_trailing_space("".into(), true), "");
+        assert_eq!(apply_trailing_space("hello".into(), false), "hello");
+    }
+
+    #[test]
+    fn paste_options_override_settings() {
+        let opts = PasteOptions {
+            auto_submit_override: Some(false),
+            append_trailing_space_override: Some(true),
+        };
+        assert_eq!(opts.auto_submit_override.unwrap_or(true), false);
+        assert_eq!(opts.append_trailing_space_override.unwrap_or(false), true);
+        assert!(!should_send_auto_submit(
+            opts.auto_submit_override.unwrap_or(true),
+            PasteMethod::CtrlV
+        ));
     }
 }

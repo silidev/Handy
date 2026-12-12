@@ -29,8 +29,9 @@ export const GeneralSettings: React.FC = () => {
       <SettingsGroup title={t("settings.general.title")}>
         <ShortcutInput shortcutId="transcribe" grouped={true} />
         <ShortcutActivationSetting descriptionMode="tooltip" grouped={true} />
-        {/* Cancel shortcut remains hidden on Linux because of dynamic shortcut instability. */}
+        {/* Recording-only dynamic shortcuts remain hidden on Linux because of dynamic shortcut instability. */}
         {!isLinux && <ShortcutInput shortcutId="cancel" grouped={true} />}
+        {!isLinux && <ShortcutInput shortcutId="send_partial" grouped={true} />}
       </SettingsGroup>
       <SettingsGroup title={t("settings.languages.title")}>
         <PreferredLanguages descriptionMode="tooltip" grouped={true} />

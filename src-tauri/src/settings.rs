@@ -1007,6 +1007,22 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: "escape".to_string(),
         },
     );
+    #[cfg(target_os = "macos")]
+    let default_send_partial_shortcut = "option+enter";
+    #[cfg(not(target_os = "macos"))]
+    let default_send_partial_shortcut = "ctrl+alt+enter";
+
+    bindings.insert(
+        "send_partial".to_string(),
+        ShortcutBinding {
+            id: "send_partial".to_string(),
+            name: "Send Partial".to_string(),
+            description: "Transcribes and pastes speech so far while keeping recording active."
+                .to_string(),
+            default_binding: default_send_partial_shortcut.to_string(),
+            current_binding: default_send_partial_shortcut.to_string(),
+        },
+    );
 
     AppSettings {
         settings_schema_version: default_settings_schema_version(),

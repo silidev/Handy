@@ -183,7 +183,7 @@ fn non_blank_post_processed_text(text: String) -> Option<String> {
     }
 }
 
-async fn complete_unless_cancelled<F, C>(operation: F, is_cancelled: C) -> Option<F::Output>
+pub(crate) async fn complete_unless_cancelled<F, C>(operation: F, is_cancelled: C) -> Option<F::Output>
 where
     F: Future,
     C: Fn() -> bool,
@@ -557,6 +557,7 @@ impl ShortcutAction for TranscribeAction {
 
         let binding_id = binding_id.to_string();
         RECORDING_SESSION.fetch_add(1, Ordering::SeqCst);
+        crate::partial_send::reset_pending_indicator(app);
         let tray_started = Instant::now();
         set_tray_state(app, TrayIconState::Recording);
         let tray_elapsed = tray_started.elapsed();
@@ -770,7 +771,9 @@ impl ShortcutAction for TranscribeAction {
                     // Tear down any streaming worker so its channel doesn't leak
                     // and block the next start_stream.
                     tm.cancel_stream();
-                    finish_without_text(&ah, input_silent, 0, stop_time);
+                    crate::partial_send::wait_for_pending_partials().await;
+                    let silent = input_silent && !rm.had_partial_send();
+                    finish_without_text(&ah, silent, 0, stop_time);
                 } else {
                     // Save WAV concurrently with transcription
                     let sample_count = samples.len();
@@ -788,6 +791,7 @@ impl ShortcutAction for TranscribeAction {
                     // as an error, so it never starts a batch run.
                     let transcription_time = Instant::now();
                     let transcription_result = tm.transcribe_recording(samples);
+                    crate::partial_send::wait_for_pending_partials().await;
 
                     // Await WAV save and verify
                     let wav_saved = match wav_handle.await {
@@ -1063,6 +1067,19 @@ impl ShortcutAction for CancelAction {
     }
 }
 
+// Send Partial Action
+struct SendPartialAction;
+
+impl ShortcutAction for SendPartialAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        crate::partial_send::trigger_partial_send(app);
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        // Nothing to do on stop for partial send
+    }
+}
+
 // Test Action
 struct TestAction;
 
@@ -1102,6 +1119,10 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "cancel".to_string(),
         Arc::new(CancelAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "send_partial".to_string(),
+        Arc::new(SendPartialAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "test".to_string(),

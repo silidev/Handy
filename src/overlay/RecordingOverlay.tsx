@@ -81,6 +81,7 @@ const RecordingOverlay: React.FC = () => {
   const [overflowing, setOverflowing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [noticeWidth, setNoticeWidth] = useState<number>();
+  const [pendingPartials, setPendingPartials] = useState(0);
   const noticeProbeRef = useRef<HTMLSpanElement>(null);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
@@ -108,6 +109,7 @@ const RecordingOverlay: React.FC = () => {
         // them would overwrite that event and leave the overlay stuck arming.
         if (overlayState === "recording" || overlayState === "streaming") {
           setCaptureReady(false);
+          setPendingPartials(0);
           smoothedLevelsRef.current = Array(16).fill(0);
           setLevels(Array(WAVE_BARS).fill(0));
           setStreamText({ committed: "", tentative: "" });
@@ -140,6 +142,7 @@ const RecordingOverlay: React.FC = () => {
       const unlistenHide = await listen("hide-overlay", () => {
         setIsVisible(false);
         setCaptureReady(false);
+        setPendingPartials(0);
         // A notice keeps rendering while it fades. Dropping the transcript here
         // stops a later notice from showing an old session's text.
         clearTimeout(fadeTimerRef.current);
@@ -176,6 +179,12 @@ const RecordingOverlay: React.FC = () => {
         if (payload.kind) setWorkKind(payload.kind);
       });
 
+      const unlistenPartial = await events.partialSendStateEvent.listen(
+        (event) => {
+          setPendingPartials(event.payload.pending);
+        },
+      );
+
       // The backend ends every `loading_started` with exactly one of completed
       // or failed, so only those end a load. Other events (e.g. `unloaded` from
       // the idle watcher) aren't ordered against an in-flight load and must not
@@ -211,6 +220,7 @@ const RecordingOverlay: React.FC = () => {
         unlistenLevel();
         unlistenStream();
         unlistenPhase();
+        unlistenPartial();
         unlistenModel();
         clearTimeout(modelLoadTimerRef.current);
         clearTimeout(fadeTimerRef.current);
@@ -293,10 +303,39 @@ const RecordingOverlay: React.FC = () => {
     </div>
   );
 
+  const sendBtn = (
+    <button
+      className={`sx sx-send ${pendingPartials > 0 ? "sending" : ""}`}
+      aria-label={t("overlay.sendPartial")}
+      title={t("overlay.sendPartial")}
+      disabled={!captureReady}
+      onClick={(e) => {
+        e.stopPropagation();
+        commands.sendPartialRecording();
+      }}
+    >
+      {pendingPartials > 0 ? (
+        <span className="sspinner sx-send-spin" aria-hidden="true" />
+      ) : (
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M3 8 L12.5 8 M8.5 4 L12.5 8 L8.5 12"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </svg>
+      )}
+    </button>
+  );
+
   const cancelBtn = (
     <button
       className="sx"
       aria-label={t("tray.cancel")}
+      title={t("tray.cancel")}
       onClick={() => commands.cancelOperation()}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -310,8 +349,8 @@ const RecordingOverlay: React.FC = () => {
     </button>
   );
 
-  // dot (left) | waveform (center) | timer + cancel (right) — same structure for
-  // pill & panel, so the Live morph is a pure width change.
+  // dot (left) | waveform (center) | timer + send + cancel (right) — same
+  // structure for pill & panel, so the Live morph is a pure width change.
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase">
       <div className="sbase-l">
@@ -320,6 +359,7 @@ const RecordingOverlay: React.FC = () => {
       {waveform}
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
+        {showCancel && sendBtn}
         {showCancel && cancelBtn}
       </div>
     </div>

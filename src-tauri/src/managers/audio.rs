@@ -4,7 +4,8 @@ use crate::audio_toolkit::{
         frames_for_duration_ms, EarshotVad, SmoothedVad, VAD_OFFLINE_HANGOVER_MS, VAD_ONSET_MS,
         VAD_PREFILL_MS, VAD_STREAMING_HANGOVER_MS,
     },
-    CaptureSink, CaptureVad, SileroVad, SpeechScorer, VadPolicy, VoiceActivityDetector,
+    CaptureSink, CaptureVad, SampleBuffer, SileroVad, SpeechScorer, VadPolicy,
+    VoiceActivityDetector,
 };
 use crate::helpers::clamshell;
 use crate::managers::transcription::StreamRouter;
@@ -615,6 +616,12 @@ pub struct AudioRecordingManager {
     cached_device: Arc<Mutex<Option<(String, String)>>>,
     /// The last recording was all-zero samples, not just audio without speech.
     last_input_silent: Arc<AtomicBool>,
+    /// Shared sample buffer for the active recording, allowing mid-recording
+    /// partial flushes without stopping the microphone stream.
+    active_samples: Arc<Mutex<Option<SampleBuffer>>>,
+    /// Set to true when at least one partial segment was flushed during the
+    /// current recording, so an empty tail on stop does not raise MicrophoneSilent.
+    had_partial_send: Arc<AtomicBool>,
 }
 
 impl AudioRecordingManager {
@@ -657,6 +664,8 @@ impl AudioRecordingManager {
             capture_generation: Arc::new(AtomicU64::new(0)),
             cached_device: Arc::new(Mutex::new(None)),
             last_input_silent: Arc::new(AtomicBool::new(false)),
+            active_samples: Arc::new(Mutex::new(None)),
+            had_partial_send: Arc::new(AtomicBool::new(false)),
         };
 
         // Always-on?  Open immediately.
@@ -1046,6 +1055,7 @@ impl AudioRecordingManager {
     /// Closes a microphone, first discarding any recording on it (its
     /// detector comes back).
     fn close_microphone(&self, microphone: OpenMicrophone) {
+        *self.active_samples.lock().unwrap() = None;
         let mut is_recording = self.is_recording.lock().unwrap();
         if *is_recording {
             let _ = self.collect_recording(&microphone);
@@ -1171,6 +1181,7 @@ impl AudioRecordingManager {
                 Arc::clone(&self.on_audio),
                 ready_tx,
             );
+            let sample_buffer = sink.sample_buffer();
 
             let recorder = self.recorder.lock().unwrap();
             let Some(microphone) = recorder.as_ref() else {
@@ -1180,6 +1191,8 @@ impl AudioRecordingManager {
             match microphone.recorder.start(sink) {
                 Ok(()) => {
                     let generation = self.capture_generation.fetch_add(1, Ordering::AcqRel) + 1;
+                    *self.active_samples.lock().unwrap() = Some(sample_buffer);
+                    self.had_partial_send.store(false, Ordering::Release);
                     *self.is_recording.lock().unwrap() = true;
                     self.set_state(
                         &mut state,
@@ -1343,6 +1356,50 @@ impl AudioRecordingManager {
         self.cancel_generation.load(Ordering::Acquire) != generation
     }
 
+    pub fn had_partial_send(&self) -> bool {
+        self.had_partial_send.load(Ordering::Acquire)
+    }
+
+    /// Pads a non-empty clip shorter than 1 second so Whisper/decoding models
+    /// have enough context.
+    fn pad_short_samples(samples: Vec<f32>) -> Vec<f32> {
+        let s_len = samples.len();
+        if s_len < WHISPER_SAMPLE_RATE && s_len > 0 {
+            let mut padded = samples;
+            padded.resize(WHISPER_SAMPLE_RATE * 5 / 4, 0.0);
+            padded
+        } else {
+            samples
+        }
+    }
+
+    /// Drains samples accumulated so far without stopping the microphone
+    /// stream. Returns `None` if not currently recording or if no samples have
+    /// accumulated since the last flush.
+    pub fn flush_recording(&self) -> Option<(String, Vec<f32>)> {
+        let binding_id = {
+            let state = self.state.lock().unwrap();
+            match &*state {
+                RecordingState::Recording { binding_id } => binding_id.clone(),
+                _ => return None,
+            }
+        };
+
+        let samples = self
+            .active_samples
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(SampleBuffer::drain)
+            .unwrap_or_default();
+        if samples.is_empty() {
+            return None;
+        }
+
+        self.had_partial_send.store(true, Ordering::Release);
+        Some((binding_id, Self::pad_short_samples(samples)))
+    }
+
     pub fn stop_recording(&self, binding_id: &str, cancel_generation: u64) -> Option<Vec<f32>> {
         self.invalidate_recording_readiness();
         let mut state = self.state.lock().unwrap();
@@ -1384,6 +1441,7 @@ impl AudioRecordingManager {
                         Vec::new()
                     }
                 };
+                *self.active_samples.lock().unwrap() = None;
 
                 *self.is_recording.lock().unwrap() = false;
                 self.set_state(&mut self.state.lock().unwrap(), RecordingState::Idle);
@@ -1402,16 +1460,7 @@ impl AudioRecordingManager {
                     return None;
                 }
 
-                // Pad if very short
-                let s_len = samples.len();
-                // debug!("Got {} samples", s_len);
-                if s_len < WHISPER_SAMPLE_RATE && s_len > 0 {
-                    let mut padded = samples;
-                    padded.resize(WHISPER_SAMPLE_RATE * 5 / 4, 0.0);
-                    Some(padded)
-                } else {
-                    Some(samples)
-                }
+                Some(Self::pad_short_samples(samples))
             }
             _ => None,
         }
@@ -1433,6 +1482,7 @@ impl AudioRecordingManager {
 
         match *state {
             RecordingState::Recording { .. } => {
+                *self.active_samples.lock().unwrap() = None;
                 self.set_state(&mut state, RecordingState::Idle);
                 drop(state);
 

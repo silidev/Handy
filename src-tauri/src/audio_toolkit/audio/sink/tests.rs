@@ -176,3 +176,16 @@ fn finish_returns_the_detector_for_the_next_recording() {
     assert_eq!(captured.vad.frame_samples(), FRAME);
     assert_eq!(captured.vad.hangover_for(VadPolicy::Streaming), 20);
 }
+
+#[test]
+fn drain_splits_samples_mid_recording_while_capture_continues() {
+    let mut h = harness(VadPolicy::Disabled);
+    let buffer = h.sink.sample_buffer();
+
+    h.sink.process_chunk(chunk(&[1.0, 2.0, 3.0, 4.0], FRAME));
+    assert_eq!(buffer.drain(), vec![1.0, 2.0, 3.0, 4.0]);
+    assert!(buffer.drain().is_empty());
+
+    h.sink.process_chunk(chunk(&[5.0, 6.0, 7.0, 8.0], FRAME));
+    assert_eq!(h.sink.finish().samples, vec![5.0, 6.0, 7.0, 8.0]);
+}
