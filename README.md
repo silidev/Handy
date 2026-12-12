@@ -2,6 +2,10 @@
 
 > [!WARNING]
 > **ALPHA BUILD — EXPERIMENTAL:** This fork build includes experimental mid-recording partial send features and is **not yet recommended for production use**. Expect rough edges and breaking changes.
+>
+> **Why this fork:** Long dictations often benefit from sending finished sentences into the target app without interrupting your flow. The new **Send Partial** overlay button and configurable shortcut (`Ctrl+Alt+Enter` on Windows/Linux, `Option+Enter` on macOS) transcribe and paste speech so far while keeping the microphone recording.
+>
+> **Tested environment:** Tested on Windows 11 (x64).
 
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/WVBeWsNXK4)
 
