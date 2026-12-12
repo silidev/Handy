@@ -174,6 +174,9 @@ export const ModelTableRow: React.FC<ModelTableRowProps> = ({
             <Tag {...vt?.("r")}>{t(`modelTable.roles.${ROLE_KEYS[role]}`)}</Tag>
           )}
           {entry.kind === "custom" && <Tag>{t("modelSelector.custom")}</Tag>}
+          {entry.kind === "remote" && (
+            <Tag>{t("settings.models.remoteTag")}</Tag>
+          )}
           {entry.kind === "legacy" && (
             <Tag>{t("onboarding.migration.oldFormat")}</Tag>
           )}

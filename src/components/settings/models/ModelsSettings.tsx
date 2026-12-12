@@ -12,6 +12,7 @@ import {
 import RetiredModelsNotice from "./RetiredModelsNotice";
 import { ModelRow } from "./ModelRow";
 import { Legend } from "./Legend";
+import { RemoteAsrSettings } from "./RemoteAsrSettings";
 import { useModelEntries } from "./modelEntries";
 
 /** Past this many models on disk, the rest fold under "Show N more". */
@@ -165,14 +166,16 @@ export const ModelsSettings: React.FC<ModelsSettingsProps> = ({
         renderRow={(e) => <ModelRow key={e.id} entry={e} />}
         actionsHead={<Legend tier={facts.tier} />}
         footer={
-          !searching &&
-          lists.untested.length > 0 && (
-            <Note>
-              {t("settings.models.untestedHidden", {
-                count: lists.untested.length,
-              })}
-            </Note>
-          )
+          <>
+            {!searching && lists.untested.length > 0 && (
+              <Note>
+                {t("settings.models.untestedHidden", {
+                  count: lists.untested.length,
+                })}
+              </Note>
+            )}
+            {!searching && <RemoteAsrSettings />}
+          </>
         }
         thinEdge
       />

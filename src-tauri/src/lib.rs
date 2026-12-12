@@ -24,6 +24,7 @@ mod paste_tx;
 pub mod portable;
 #[cfg(target_os = "linux")]
 mod primary_selection;
+mod remote_asr_client;
 mod secure_input;
 mod settings;
 mod shortcut;
@@ -791,6 +792,10 @@ pub fn run(cli_args: CliArgs) {
             commands::models::get_transcription_model_status,
             commands::models::is_model_loading,
             commands::models::rescan_local_models,
+            commands::remote_asr::save_remote_asr_profile,
+            commands::remote_asr::delete_remote_asr_profile,
+            commands::remote_asr::set_remote_asr_api_key,
+            commands::remote_asr::test_remote_asr_connection,
             commands::audio::update_microphone_mode,
             commands::audio::get_microphone_mode,
             commands::audio::get_windows_microphone_permission_status,

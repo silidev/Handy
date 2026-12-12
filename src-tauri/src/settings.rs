@@ -94,6 +94,31 @@ pub struct LLMPrompt {
     pub prompt: String,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq, Eq, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum RemoteAsrApiFormat {
+    #[default]
+    AzureSpeech,
+    OpenAiWhisper,
+    Gemini,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Type)]
+pub struct RemoteAsrProfile {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub api_format: RemoteAsrApiFormat,
+    pub base_url: String,
+    pub model: String,
+    #[serde(default)]
+    pub api_version: Option<String>,
+    #[serde(default)]
+    pub enabled: bool,
+}
+
+pub const REMOTE_MODEL_ID_PREFIX: &str = "remote:";
+
 /// Request format a post-processing endpoint speaks. Built-in providers have a
 /// fixed format; only the custom provider lets the user change it.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq, Eq, Type)]
@@ -572,6 +597,10 @@ pub struct AppSettings {
     /// `overlay_position` (position `none` → style `None`).
     #[serde(default = "default_overlay_style")]
     pub overlay_style: OverlayStyle,
+    #[serde(default = "default_remote_asr_profiles")]
+    pub remote_asr_profiles: Vec<RemoteAsrProfile>,
+    #[serde(default = "default_remote_asr_api_keys")]
+    pub remote_asr_api_keys: SecretMap,
 }
 
 fn default_model() -> String {
@@ -836,6 +865,42 @@ fn default_post_process_api_keys() -> SecretMap {
     SecretMap(map)
 }
 
+pub fn default_remote_asr_profiles() -> Vec<RemoteAsrProfile> {
+    vec![
+        RemoteAsrProfile {
+            id: "azure-mai-2-5".to_string(),
+            label: "Azure MAI-Transcribe 2.5".to_string(),
+            api_format: RemoteAsrApiFormat::AzureSpeech,
+            base_url: "https://westeurope.api.cognitive.microsoft.com".to_string(),
+            model: "MAI-Transcribe-2.5".to_string(),
+            api_version: Some("2025-10-15".to_string()),
+            enabled: false,
+        },
+        RemoteAsrProfile {
+            id: "openai-whisper".to_string(),
+            label: "OpenAI / Compatible".to_string(),
+            api_format: RemoteAsrApiFormat::OpenAiWhisper,
+            base_url: "https://api.openai.com/v1".to_string(),
+            model: "whisper-1".to_string(),
+            api_version: None,
+            enabled: false,
+        },
+        RemoteAsrProfile {
+            id: "gemini-flash".to_string(),
+            label: "Google Gemini".to_string(),
+            api_format: RemoteAsrApiFormat::Gemini,
+            base_url: "https://generativelanguage.googleapis.com".to_string(),
+            model: "gemini-2.5-flash".to_string(),
+            api_version: None,
+            enabled: false,
+        },
+    ]
+}
+
+fn default_remote_asr_api_keys() -> SecretMap {
+    SecretMap(HashMap::new())
+}
+
 fn default_model_for_provider(provider_id: &str) -> String {
     if provider_id == APPLE_INTELLIGENCE_PROVIDER_ID {
         return APPLE_INTELLIGENCE_DEFAULT_MODEL_ID.to_string();
@@ -1092,6 +1157,8 @@ pub fn get_default_settings() -> AppSettings {
         language_detection: LanguageDetectionMode::default(),
         language_detection_window_secs: default_language_detection_window_secs(),
         overlay_style: default_overlay_style(),
+        remote_asr_profiles: default_remote_asr_profiles(),
+        remote_asr_api_keys: default_remote_asr_api_keys(),
     }
 }
 
@@ -1131,6 +1198,25 @@ impl AppSettings {
         self.post_process_providers
             .iter_mut()
             .find(|provider| provider.id == provider_id)
+    }
+
+    pub fn is_remote_model_id(model_id: &str) -> bool {
+        model_id.starts_with(REMOTE_MODEL_ID_PREFIX)
+    }
+
+    pub fn remote_profile_id(model_id: &str) -> Option<&str> {
+        model_id.strip_prefix(REMOTE_MODEL_ID_PREFIX)
+    }
+
+    pub fn remote_model_id(profile_id: &str) -> String {
+        format!("{REMOTE_MODEL_ID_PREFIX}{profile_id}")
+    }
+
+    pub fn remote_asr_profile(&self, model_id: &str) -> Option<&RemoteAsrProfile> {
+        let profile_id = Self::remote_profile_id(model_id)?;
+        self.remote_asr_profiles
+            .iter()
+            .find(|profile| profile.id == profile_id)
     }
 }
 

@@ -39,6 +39,8 @@ pub enum ModelSource {
     /// Already present on disk — a user-provided custom model, or one discovered
     /// in a shared cache. Nothing to download.
     Local,
+    /// Remote cloud/API speech-to-text endpoint configured in settings.
+    Remote,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -1093,11 +1095,51 @@ impl ModelManager {
         Ok(manager)
     }
 
+    fn remote_supported_languages() -> Vec<String> {
+        [
+            "en", "de", "es", "fr", "it", "pt", "nl", "pl", "ru", "ja", "ko", "zh", "ar", "tr",
+            "sv", "da", "nb", "fi", "uk", "cs", "hi",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect()
+    }
+
+    fn remote_model_info(profile: &crate::settings::RemoteAsrProfile) -> ModelInfo {
+        let supported_languages = Self::remote_supported_languages();
+        ModelInfo {
+            id: crate::settings::AppSettings::remote_model_id(&profile.id),
+            name: profile.label.clone(),
+            description: format!("Remote API ({})", profile.model),
+            filename: String::new(),
+            source: ModelSource::Remote,
+            size_mb: 0,
+            is_downloaded: true,
+            is_downloading: false,
+            partial_size: 0,
+            accuracy_score: 0.95,
+            speed_score: 0.9,
+            supports_translation: false,
+            is_recommended: false,
+            supports_language_selection: true,
+            supported_languages,
+            is_custom: false,
+            supports_streaming: false,
+            supports_language_detection: true,
+        }
+    }
+
     pub fn get_available_models(&self) -> Vec<ModelInfo> {
         let mut list: Vec<ModelInfo> = {
             let models = self.available_models.lock().unwrap();
             models.values().cloned().collect()
         };
+        let settings = get_settings(&self.app_handle);
+        for profile in &settings.remote_asr_profiles {
+            if profile.enabled {
+                list.push(Self::remote_model_info(profile));
+            }
+        }
         // Stable, reasonable order: catalog editorial rank first (lower = higher
         // priority), then any other recommended model, then by accuracy, speed,
         // and name. `ModelInfo` doesn't carry rank, so resolve it by id from the
@@ -1198,6 +1240,12 @@ impl ModelManager {
     }
 
     pub fn get_model_info(&self, model_id: &str) -> Option<ModelInfo> {
+        if crate::settings::AppSettings::is_remote_model_id(model_id) {
+            let settings = get_settings(&self.app_handle);
+            return settings
+                .remote_asr_profile(model_id)
+                .map(Self::remote_model_info);
+        }
         let models = self.available_models.lock().unwrap();
         models.get(model_id).cloned()
     }
@@ -1452,7 +1500,13 @@ impl ModelManager {
         // entries stay in the registry so they can be downloaded again, so
         // checking only whether the id exists is not sufficient.
         if !settings.selected_model.is_empty() {
-            let is_available = {
+            let is_available = if crate::settings::AppSettings::is_remote_model_id(
+                &settings.selected_model,
+            ) {
+                settings
+                    .remote_asr_profile(&settings.selected_model)
+                    .is_some_and(|p| p.enabled)
+            } else {
                 let models = self.available_models.lock().unwrap();
                 Self::selected_model_is_available(&models, &settings.selected_model)
             };
@@ -2280,6 +2334,9 @@ impl ModelManager {
             ModelSource::Local => {
                 return Err(anyhow::anyhow!("No download source for model"));
             }
+            ModelSource::Remote => {
+                return Err(anyhow::anyhow!("Remote API models do not require downloading"));
+            }
         };
         let model_path = self.models_dir.join(&model_info.filename);
         let partial_path = self
@@ -2380,6 +2437,12 @@ impl ModelManager {
             model_info.ok_or_else(|| anyhow::anyhow!("Model not found: {}", model_id))?;
 
         debug!("ModelManager: Found model info: {:?}", model_info);
+
+        if matches!(model_info.source, ModelSource::Remote) {
+            return Err(anyhow::anyhow!(
+                "Remote API models are managed in Remote API settings"
+            ));
+        }
 
         if let ModelSource::HuggingFace { repo_id, revision } = &model_info.source {
             // Only this entry's own file, every cached copy of it. Other
@@ -2511,6 +2574,13 @@ impl ModelManager {
         let model_info = self
             .get_model_info(model_id)
             .ok_or_else(|| anyhow::anyhow!("Model not found: {}", model_id))?;
+
+        if matches!(model_info.source, ModelSource::Remote) {
+            return Err(anyhow::anyhow!(
+                "Remote API model '{}' has no local file path",
+                model_id
+            ));
+        }
 
         if !model_info.is_downloaded {
             return Err(anyhow::anyhow!("Model not available: {}", model_id));

@@ -435,6 +435,59 @@
       "rescan": {
         "label": "Neu scannen",
         "tooltip": "Erneut nach Modellen scannen, die außerhalb von Handy zum Modellordner oder Hugging-Face-Cache hinzugefügt wurden"
+      },
+      "remoteTag": "API",
+      "remote": {
+        "title": "Remote-API-Modelle",
+        "description": "Cloud- oder Remote-Spracherkennungs-APIs (Azure MAI-Transcribe, OpenAI-kompatibel oder Google Gemini) statt eines lokalen Modells nutzen.",
+        "newProfileName": "Eigenes Remote-ASR",
+        "addProfile": "Profil hinzufügen",
+        "deleteProfile": "Profil löschen",
+        "testButton": "Verbindung testen",
+        "testing": "Teste...",
+        "testSuccess": "Verbindung erfolgreich!",
+        "profile": {
+          "title": "Profil",
+          "description": "Remote-ASR-Konfiguration auswählen oder anlegen."
+        },
+        "enabled": {
+          "title": "In Modellliste aktivieren",
+          "description": "Dieses Remote-Modell in der auswählbaren Modellliste anzeigen."
+        },
+        "format": {
+          "title": "API-Format",
+          "description": "Protokoll des Remote-Endpoints."
+        },
+        "formats": {
+          "azureSpeech": "Azure Speech (MAI-Transcribe)",
+          "openAiWhisper": "OpenAI-kompatibel (/audio/transcriptions)",
+          "gemini": "Google Gemini (generateContent)"
+        },
+        "label": {
+          "title": "Anzeigename",
+          "description": "Name in der Modellauswahl und im Tray-Menü."
+        },
+        "baseUrl": {
+          "title": "Base-URL",
+          "description": "Basis-URL des Endpoints ohne Pfad (z. B. https://westeurope.api.cognitive.microsoft.com)."
+        },
+        "model": {
+          "title": "Modell",
+          "description": "Modell-ID (z. B. MAI-Transcribe-2.5, whisper-1, gemini-2.5-flash)."
+        },
+        "apiVersion": {
+          "title": "API-Version",
+          "description": "Azure Speech REST-API-Version (Standard: 2025-10-15)."
+        },
+        "apiKey": {
+          "title": "API-Key",
+          "description": "Geheimer API-Key zur Authentifizierung.",
+          "placeholder": "API-Key eingeben..."
+        },
+        "test": {
+          "title": "Setup prüfen",
+          "description": "Kurzen Stille-Clip senden, um Endpoint und Zugangsdaten zu testen."
+        }
       }
     },
     "languages": {

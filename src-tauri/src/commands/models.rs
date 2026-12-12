@@ -169,6 +169,35 @@ pub fn switch_active_model(app: &AppHandle, model_id: &str) -> Result<(), String
         return Err(format!("Model not downloaded: {}", model_id));
     }
 
+    if crate::settings::AppSettings::is_remote_model_id(model_id) {
+        let mut settings = get_settings(app);
+        let profile = settings
+            .remote_asr_profile(model_id)
+            .filter(|p| p.enabled)
+            .ok_or_else(|| format!("Remote ASR profile not found or disabled: {}", model_id))?
+            .clone();
+        let api_key = settings
+            .remote_asr_api_keys
+            .get(&profile.id)
+            .map(String::as_str)
+            .unwrap_or("");
+        crate::remote_asr_client::validate_profile(&profile, api_key)
+            .map_err(|e| e.to_string())?;
+        let _ = transcription_manager.unload_model();
+        settings.selected_model = model_id.to_string();
+        write_settings(app, settings);
+        let _ = app.emit(
+            "model-state-changed",
+            ModelStateEvent {
+                event_type: "selection_changed".to_string(),
+                model_id: Some(model_id.to_string()),
+                model_name: Some(model_info.name.clone()),
+                error: None,
+            },
+        );
+        return Ok(());
+    }
+
     let settings = get_settings(app);
     let unload_timeout = settings.model_unload_timeout;
     let old_model = settings.selected_model.clone();

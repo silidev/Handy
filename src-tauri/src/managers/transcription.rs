@@ -386,7 +386,14 @@ impl TranscriptionManager {
     pub fn is_model_loaded(&self) -> bool {
         // A transcribe-cpp model stays loaded while it is busy, so a batch
         // run or stream in progress never reads as "unloaded".
-        self.engine.loaded().is_some()
+        if self.engine.loaded().is_some() {
+            return true;
+        }
+        let settings = get_settings(&self.app_handle);
+        AppSettings::is_remote_model_id(&settings.selected_model)
+            && settings
+                .remote_asr_profile(&settings.selected_model)
+                .is_some_and(|p| p.enabled)
     }
 
     /// Accelerator changes should not disturb the current transcription. Mark
@@ -542,6 +549,31 @@ impl TranscriptionManager {
         debug!("Starting to load model: {}", model_id);
 
         // Emit loading started event
+        if AppSettings::is_remote_model_id(model_id) {
+            let settings = get_settings(&self.app_handle);
+            let profile = settings
+                .remote_asr_profile(model_id)
+                .filter(|p| p.enabled)
+                .ok_or_else(|| anyhow::anyhow!("Remote ASR profile not found or disabled: {}", model_id))?;
+            let api_key = settings
+                .remote_asr_api_keys
+                .get(&profile.id)
+                .map(String::as_str)
+                .unwrap_or("");
+            crate::remote_asr_client::validate_profile(profile, api_key)?;
+            let _ = self.unload_model();
+            let _ = self.app_handle.emit(
+                "model-state-changed",
+                ModelStateEvent {
+                    event_type: "loading_completed".to_string(),
+                    model_id: Some(model_id.to_string()),
+                    model_name: Some(profile.label.clone()),
+                    error: None,
+                },
+            );
+            return Ok(());
+        }
+
         let _ = self.app_handle.emit(
             "model-state-changed",
             ModelStateEvent {
@@ -705,6 +737,11 @@ impl TranscriptionManager {
     /// loading, and returns whether it did. Only a dictation sets
     /// `raise_notice`: file jobs and Settings report their own failures.
     pub fn initiate_model_load(&self, raise_notice: bool) -> bool {
+        let settings = get_settings(&self.app_handle);
+        if AppSettings::is_remote_model_id(&settings.selected_model) {
+            return false;
+        }
+
         let mut is_loading = self.is_loading.lock().unwrap();
         if *is_loading {
             return false;
@@ -1135,12 +1172,66 @@ impl TranscriptionManager {
     /// Decode a whole clip with the loaded model, loading it first if a load
     /// is under way.
     fn decode_batch(&self, audio: Vec<f32>) -> Result<RunOutcome> {
+        let settings = get_settings(&self.app_handle);
+        if AppSettings::is_remote_model_id(&settings.selected_model) {
+            self.touch_activity();
+            return self.decode_remote(&settings, audio);
+        }
         // A cancel from here on (during the model-load wait or chunk planning
         // included) stops every run of this transcription.
         let mark = self.engine.cancel_mark();
         self.touch_activity();
         let batch = self.batch_context(&audio)?;
         self.transcribe_cpp(mark, batch, audio)
+    }
+
+    fn decode_remote(&self, settings: &AppSettings, audio: Vec<f32>) -> Result<RunOutcome> {
+        let profile = settings
+            .remote_asr_profile(&settings.selected_model)
+            .filter(|p| p.enabled)
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "Remote ASR profile '{}' is not found or disabled",
+                    settings.selected_model
+                )
+            })?
+            .clone();
+        let api_key = settings
+            .remote_asr_api_keys
+            .get(&profile.id)
+            .cloned()
+            .unwrap_or_default();
+        let lang = (!settings.selected_language.trim().is_empty()
+            && settings.selected_language != "auto")
+            .then(|| settings.selected_language.clone());
+        let decision = match &lang {
+            Some(code) => LanguageDecision {
+                language: Some(code.clone()),
+                source: LanguageSource::Selected,
+            },
+            None => LanguageDecision {
+                language: None,
+                source: LanguageSource::Model,
+            },
+        };
+        let setup = RunSetup {
+            run_options: RunOptions::default(),
+            language: decision,
+            languages: Vec::new(),
+            applied_language_hint: lang.clone(),
+            output_was_translated: false,
+        };
+        let text = tauri::async_runtime::block_on(crate::remote_asr_client::transcribe_remote(
+            &profile,
+            &api_key,
+            &audio,
+            lang.as_deref(),
+        ))?;
+        Ok(RunOutcome {
+            setup,
+            text,
+            model_detected_language: None,
+        })
     }
 
     /// Waits out any model load, then reads what a batch transcription of

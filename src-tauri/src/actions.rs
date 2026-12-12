@@ -537,7 +537,26 @@ impl ShortcutAction for TranscribeAction {
 
         // Don't open the mic if nothing can transcribe the recording. A load
         // started above reports its own failure; one already running doesn't.
-        if !tm.is_model_loaded() {
+        if AppSettings::is_remote_model_id(&selected_model) {
+            let settings = get_settings(app);
+            let validation = settings
+                .remote_asr_profile(&selected_model)
+                .filter(|p| p.enabled)
+                .ok_or_else(|| anyhow::anyhow!("Remote ASR profile not found or disabled"))
+                .and_then(|profile| {
+                    let api_key = settings
+                        .remote_asr_api_keys
+                        .get(&profile.id)
+                        .map(String::as_str)
+                        .unwrap_or("");
+                    crate::remote_asr_client::validate_profile(profile, api_key)
+                });
+            if let Err(e) = validation {
+                warn!("Not starting recording: remote model invalid ({})", e);
+                tm.raise_model_load_failed(&selected_model, &e);
+                return;
+            }
+        } else if !tm.is_model_loaded() {
             if selected_model.is_empty() {
                 warn!("Not starting recording: no model is selected");
                 tm.raise_no_model_selected();

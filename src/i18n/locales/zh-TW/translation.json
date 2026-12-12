@@ -435,6 +435,59 @@
       "rescan": {
         "label": "重新掃描",
         "tooltip": "重新掃描在 Handy 之外新增到模型資料夾或 Hugging Face 快取中的模型"
+      },
+      "remoteTag": "API",
+      "remote": {
+        "title": "Remote API Models",
+        "description": "Use cloud or remote speech-to-text APIs (Azure MAI-Transcribe, OpenAI-compatible, or Google Gemini) instead of a local model.",
+        "newProfileName": "Custom Remote ASR",
+        "addProfile": "Add profile",
+        "deleteProfile": "Delete profile",
+        "testButton": "Test Connection",
+        "testing": "Testing...",
+        "testSuccess": "Connection succeeded!",
+        "profile": {
+          "title": "Profile",
+          "description": "Select or create a remote ASR configuration."
+        },
+        "enabled": {
+          "title": "Enable in Model List",
+          "description": "Show this remote model in the selectable models list."
+        },
+        "format": {
+          "title": "API Format",
+          "description": "Protocol used by the remote endpoint."
+        },
+        "formats": {
+          "azureSpeech": "Azure Speech (MAI-Transcribe)",
+          "openAiWhisper": "OpenAI-Compatible (/audio/transcriptions)",
+          "gemini": "Google Gemini (generateContent)"
+        },
+        "label": {
+          "title": "Display Name",
+          "description": "Name shown in the model selector and tray menu."
+        },
+        "baseUrl": {
+          "title": "Base URL",
+          "description": "Endpoint base URL without path (e.g. https://westeurope.api.cognitive.microsoft.com)."
+        },
+        "model": {
+          "title": "Model",
+          "description": "Model identifier (e.g. MAI-Transcribe-2.5, whisper-1, gemini-2.5-flash)."
+        },
+        "apiVersion": {
+          "title": "API Version",
+          "description": "Azure Speech REST API version (default: 2025-10-15)."
+        },
+        "apiKey": {
+          "title": "API Key",
+          "description": "Secret API key for authenticating requests.",
+          "placeholder": "Enter API key..."
+        },
+        "test": {
+          "title": "Verify Setup",
+          "description": "Send a short silent audio clip to verify endpoint and credentials."
+        }
       }
     },
     "languages": {
