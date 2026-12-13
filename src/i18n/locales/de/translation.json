@@ -354,6 +354,10 @@
             "description": "Transkribiert und fügt das bisher Gesprochene ein, während die Aufnahme weiterläuft."
           }
         },
+        "sendPartialOnSpace": {
+          "title": "Bisherige Aufnahme per Leertaste senden",
+          "description": "Während der Aufnahme sendet die Leertaste das bisher Gesprochene statt ein Leerzeichen zu tippen (Umschalt+Leertaste für ein normales Leerzeichen)."
+        },
         "errors": {
           "set": "Tastenkürzel konnte nicht gesetzt werden: {{error}}"
         }
@@ -582,6 +586,10 @@
             "bottom": "Unten",
             "top": "Oben"
           }
+        },
+        "opacity": {
+          "title": "Overlay-Hintergrund-Deckkraft",
+          "description": "Deckkraft des Hintergrunds der Aufnahme-Anzeige (0 % = völlig transparent, 100 % = deckend)."
         }
       },
       "pasteMethod": {

@@ -76,6 +76,7 @@ const RecordingOverlay: React.FC = () => {
   // Overlay placement (top vs bottom of the screen). The Live panel grows downward
   // from a top overlay (oldest line under the pill) and upward from a bottom one.
   const [position, setPosition] = useState<"top" | "bottom">("bottom");
+  const [pillOpacity, setPillOpacity] = useState(0.5);
   // True once live text overflows the cap. A top overlay fades its top edge only
   // while overflowing, so the resting first line stays crisp flush under the pill.
   const [overflowing, setOverflowing] = useState(false);
@@ -124,6 +125,10 @@ const RecordingOverlay: React.FC = () => {
             setPosition(
               settings.data.overlay_position === "top" ? "top" : "bottom",
             );
+            const rawOpacity = settings.data.overlay_opacity;
+            if (typeof rawOpacity === "number" && Number.isFinite(rawOpacity)) {
+              setPillOpacity(Math.min(1, Math.max(0, rawOpacity)));
+            }
           }
         } catch {
           // Keep the previous/default placement if settings can't be read.
@@ -440,10 +445,15 @@ const RecordingOverlay: React.FC = () => {
       : hasText || loadingNotice || (loadNoticeShown && !working);
     const collapsed = working && !hasText;
 
+    const stageStyle = {
+      "--ov-pill-opacity": `${Math.round(pillOpacity * 100)}%`,
+    } as React.CSSProperties;
+
     return (
       <div
         dir={direction}
         className={`ov-stage ${position} ${isListening ? "listening" : ""}`}
+        style={stageStyle}
         onClick={handleStageClick}
         onContextMenu={handleStageContextMenu}
       >
@@ -504,12 +514,17 @@ const RecordingOverlay: React.FC = () => {
   const workLabel =
     state === "processing" ? t("overlay.processing") : transcribingLabel;
 
+  const stageStyle = {
+    "--ov-pill-opacity": `${Math.round(pillOpacity * 100)}%`,
+  } as React.CSSProperties;
+
   return (
     <div
       dir={direction}
       className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""} ${
         isListening ? "listening" : ""
       }`}
+      style={stageStyle}
       onClick={handleStageClick}
       onContextMenu={handleStageContextMenu}
     >

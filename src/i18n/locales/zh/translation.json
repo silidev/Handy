@@ -356,6 +356,10 @@
         },
         "errors": {
           "set": "无法设置快捷键: {{error}}"
+        },
+        "sendPartialOnSpace": {
+          "title": "Trigger Send So Far by Pressing Space",
+          "description": "While recording, pressing Space sends speech so far instead of typing a space (use Shift+Space to type a normal space)."
         }
       },
       "language": {
@@ -582,6 +586,10 @@
             "bottom": "底部",
             "top": "顶部"
           }
+        },
+        "opacity": {
+          "title": "Overlay Backdrop Opacity",
+          "description": "Background opacity of the recording overlay pill (0% = fully transparent, 100% = solid)."
         }
       },
       "pasteMethod": {

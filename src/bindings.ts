@@ -125,6 +125,22 @@ async changeOverlayStyleSetting(style: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async changeOverlayOpacitySetting(opacity: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_overlay_opacity_setting", { opacity }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeSendPartialOnSpaceSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_send_partial_on_space_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeDebugModeSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_debug_mode_setting", { enabled }) };
@@ -1214,7 +1230,7 @@ language_detection_window_secs?: number;
  * not gated on this — that follows model capability. Migrated from the old
  * `overlay_position` (position `none` → style `None`).
  */
-overlay_style?: OverlayStyle; remote_asr_profiles?: RemoteAsrProfile[]; remote_asr_api_keys?: Partial<{ [key in string]: string }> }
+overlay_style?: OverlayStyle; overlay_opacity?: number; send_partial_on_space?: boolean; remote_asr_profiles?: RemoteAsrProfile[]; remote_asr_api_keys?: Partial<{ [key in string]: string }> }
 export type RemoteAsrApiFormat = "azure_speech" | "open_ai_whisper" | "gemini"
 export type RemoteAsrProfile = { id: string; label: string; api_format?: RemoteAsrApiFormat; base_url: string; model: string; api_version?: string | null; enabled?: boolean }
 export type AudioDevice = { index: string; name: string; is_default: boolean }

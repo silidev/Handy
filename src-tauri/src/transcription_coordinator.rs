@@ -202,6 +202,7 @@ enum Effect {
         binding_id: String,
         hotkey_string: String,
     },
+    SendPartial,
 }
 
 /// Commands processed sequentially by the coordinator thread.
@@ -397,12 +398,11 @@ impl CoordinatorState {
                     ));
                 }
                 Stage::Recording(id) if id == &input.binding_id => {
-                    // A locked session ends on the next press. In toggle mode
-                    // every press ends it, even if the recording began under a
-                    // hold mode (the setting changed mid-recording) — otherwise
-                    // nothing but Escape could stop it.
+                    // In locked/toggle mode, pressing the transcribe shortcut again
+                    // sends the speech recorded so far while keeping recording active
+                    // (recording can only be ended/cancelled via Escape).
                     if self.is_locked() || input.mode == ShortcutActivation::Toggle {
-                        return Some(self.begin_processing(input.binding_id, input.hotkey_string));
+                        return Some(Effect::SendPartial);
                     }
                     // The key is still held (its release will end this
                     // recording), so a repeated press means nothing.
@@ -777,6 +777,9 @@ fn run_effect(app: &AppHandle, state: &mut CoordinatorState, effect: Effect) {
         } => {
             stop(app, &binding_id, &hotkey_string);
             emit_recording_phase(app, RecordingPhase::Stopped);
+        }
+        Effect::SendPartial => {
+            crate::partial_send::trigger_partial_send(app);
         }
     }
 }

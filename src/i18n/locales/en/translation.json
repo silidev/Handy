@@ -354,6 +354,10 @@
             "description": "Transcribes and pastes speech so far while keeping recording active."
           }
         },
+        "sendPartialOnSpace": {
+          "title": "Trigger Send So Far by Pressing Space",
+          "description": "While recording, pressing Space sends speech so far instead of typing a space (use Shift+Space to type a normal space)."
+        },
         "errors": {
           "set": "Failed to set shortcut: {{error}}"
         }
@@ -582,6 +586,10 @@
             "bottom": "Bottom",
             "top": "Top"
           }
+        },
+        "opacity": {
+          "title": "Overlay Backdrop Opacity",
+          "description": "Background opacity of the recording overlay pill (0% = fully transparent, 100% = solid)."
         }
       },
       "pasteMethod": {

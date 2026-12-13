@@ -597,6 +597,12 @@ pub struct AppSettings {
     /// `overlay_position` (position `none` → style `None`).
     #[serde(default = "default_overlay_style")]
     pub overlay_style: OverlayStyle,
+    /// Opacity (0.0..=1.0) of the compact recording overlay pill backdrop.
+    #[serde(default = "default_overlay_opacity")]
+    pub overlay_opacity: f32,
+    /// When true, pressing Space while recording triggers partial send (Shift+Space types Space).
+    #[serde(default)]
+    pub send_partial_on_space: bool,
     #[serde(default = "default_remote_asr_profiles")]
     pub remote_asr_profiles: Vec<RemoteAsrProfile>,
     #[serde(default = "default_remote_asr_api_keys")]
@@ -662,6 +668,10 @@ fn default_overlay_style() -> OverlayStyle {
     return OverlayStyle::None;
     #[cfg(not(target_os = "linux"))]
     return OverlayStyle::Live;
+}
+
+fn default_overlay_opacity() -> f32 {
+    0.5
 }
 
 fn default_vad_enabled() -> bool {
@@ -1072,22 +1082,6 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: "escape".to_string(),
         },
     );
-    #[cfg(target_os = "macos")]
-    let default_send_partial_shortcut = "option+enter";
-    #[cfg(not(target_os = "macos"))]
-    let default_send_partial_shortcut = "ctrl+alt+enter";
-
-    bindings.insert(
-        "send_partial".to_string(),
-        ShortcutBinding {
-            id: "send_partial".to_string(),
-            name: "Send Partial".to_string(),
-            description: "Transcribes and pastes speech so far while keeping recording active."
-                .to_string(),
-            default_binding: default_send_partial_shortcut.to_string(),
-            current_binding: default_send_partial_shortcut.to_string(),
-        },
-    );
 
     AppSettings {
         settings_schema_version: default_settings_schema_version(),
@@ -1157,6 +1151,8 @@ pub fn get_default_settings() -> AppSettings {
         language_detection: LanguageDetectionMode::default(),
         language_detection_window_secs: default_language_detection_window_secs(),
         overlay_style: default_overlay_style(),
+        overlay_opacity: default_overlay_opacity(),
+        send_partial_on_space: false,
         remote_asr_profiles: default_remote_asr_profiles(),
         remote_asr_api_keys: default_remote_asr_api_keys(),
     }
@@ -1471,6 +1467,16 @@ fn apply_settings_migrations(
             OverlayStyle::Live
         };
         updated = true;
+    }
+
+    if settings.bindings.remove("send_partial").is_some() {
+        updated = true;
+    }
+    if let Some(cancel) = settings.bindings.get_mut("cancel") {
+        if cancel.current_binding != "escape" {
+            cancel.current_binding = "escape".to_string();
+            updated = true;
+        }
     }
 
     updated

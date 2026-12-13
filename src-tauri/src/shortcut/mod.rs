@@ -63,7 +63,7 @@ pub fn init_shortcuts(app: &AppHandle) {
 /// Bindings that are only active while a recording is in progress and are
 /// registered/unregistered dynamically with the recording lifecycle.
 pub(crate) fn is_recording_only_binding(id: &str) -> bool {
-    matches!(id, "cancel" | "send_partial")
+    matches!(id, "cancel" | "send_partial" | "send_partial_space")
 }
 
 /// Whether the recording lifecycle currently wants the dynamic recording-only
@@ -109,9 +109,10 @@ fn schedule_cancel_reconcile(app: &AppHandle) {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn reconcile_dynamic_binding(
+fn reconcile_dynamic_binding_with(
     app: &AppHandle,
     binding_id: &str,
+    binding: Option<ShortcutBinding>,
     requested: bool,
     registered_lock: &std::sync::Mutex<bool>,
 ) {
@@ -120,7 +121,7 @@ fn reconcile_dynamic_binding(
         return;
     }
 
-    let Some(binding) = get_settings(app).bindings.get(binding_id).cloned() else {
+    let Some(binding) = binding else {
         return;
     };
 
@@ -148,8 +149,29 @@ fn reconcile_cancel_shortcut(app: &AppHandle) {
     #[cfg(not(target_os = "linux"))]
     {
         let requested = CANCEL_REQUESTED.load(Ordering::SeqCst);
-        reconcile_dynamic_binding(app, "cancel", requested, &CANCEL_REGISTERED);
-        reconcile_dynamic_binding(app, "send_partial", requested, &SEND_PARTIAL_REGISTERED);
+        let settings = get_settings(app);
+        reconcile_dynamic_binding_with(
+            app,
+            "cancel",
+            settings.bindings.get("cancel").cloned(),
+            requested,
+            &CANCEL_REGISTERED,
+        );
+        let space_requested = requested && settings.send_partial_on_space;
+        let space_binding = ShortcutBinding {
+            id: "send_partial_space".to_string(),
+            name: "Send Partial (Space)".to_string(),
+            description: "Triggers partial send on Space while recording.".to_string(),
+            default_binding: "space".to_string(),
+            current_binding: "space".to_string(),
+        };
+        reconcile_dynamic_binding_with(
+            app,
+            "send_partial_space",
+            Some(space_binding),
+            space_requested,
+            &SEND_PARTIAL_REGISTERED,
+        );
     }
 }
 
@@ -797,6 +819,25 @@ pub fn change_overlay_style_setting(app: AppHandle, style: String) -> Result<(),
     // Reposition in case the window needs to re-center for the new style.
     crate::utils::update_overlay_position(&app);
 
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_overlay_opacity_setting(app: AppHandle, opacity: f32) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.overlay_opacity = opacity.clamp(0.0, 1.0);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_partial_on_space_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_partial_on_space = enabled;
+    settings::write_settings(&app, settings);
+    schedule_cancel_reconcile(&app);
     Ok(())
 }
 

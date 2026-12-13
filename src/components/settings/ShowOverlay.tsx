@@ -2,6 +2,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { Dropdown } from "../ui/Dropdown";
 import { SettingContainer } from "../ui/SettingContainer";
+import { Slider } from "../ui/Slider";
 import { useSettings } from "../../hooks/useSettings";
 import type { OverlayPosition, OverlayStyle } from "@/bindings";
 
@@ -47,6 +48,7 @@ export const ShowOverlay: React.FC<ShowOverlayProps> = React.memo(
     // "none" from before the position was retired) falls back to "bottom".
     const selectedPosition: OverlayPosition =
       getSetting("overlay_position") === "top" ? "top" : "bottom";
+    const overlayOpacity = getSetting("overlay_opacity") ?? 0.5;
 
     return (
       <>
@@ -67,21 +69,39 @@ export const ShowOverlay: React.FC<ShowOverlayProps> = React.memo(
         </SettingContainer>
 
         {selectedStyle !== "none" && (
-          <SettingContainer
-            title={t("settings.advanced.overlay.position.title")}
-            description={t("settings.advanced.overlay.position.description")}
-            descriptionMode={descriptionMode}
-            grouped={grouped}
-          >
-            <Dropdown
-              options={positionOptions}
-              selectedValue={selectedPosition}
-              onSelect={(value) =>
-                updateSetting("overlay_position", value as OverlayPosition)
+          <>
+            <SettingContainer
+              title={t("settings.advanced.overlay.position.title")}
+              description={t("settings.advanced.overlay.position.description")}
+              descriptionMode={descriptionMode}
+              grouped={grouped}
+            >
+              <Dropdown
+                options={positionOptions}
+                selectedValue={selectedPosition}
+                onSelect={(value) =>
+                  updateSetting("overlay_position", value as OverlayPosition)
+                }
+                disabled={isUpdating("overlay_position")}
+              />
+            </SettingContainer>
+
+            <Slider
+              value={overlayOpacity}
+              onChange={(value: number) =>
+                updateSetting("overlay_opacity", value)
               }
-              disabled={isUpdating("overlay_position")}
+              min={0}
+              max={1}
+              step={0.05}
+              label={t("settings.advanced.overlay.opacity.title")}
+              description={t("settings.advanced.overlay.opacity.description")}
+              descriptionMode={descriptionMode}
+              grouped={grouped}
+              formatValue={(value) => `${Math.round(value * 100)}%`}
+              disabled={isUpdating("overlay_opacity")}
             />
-          </SettingContainer>
+          </>
         )}
       </>
     );

@@ -1144,6 +1144,10 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         Arc::new(SendPartialAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
+        "send_partial_space".to_string(),
+        Arc::new(SendPartialAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
         "test".to_string(),
         Arc::new(TestAction) as Arc<dyn ShortcutAction>,
     );

@@ -187,6 +187,10 @@ const settingUpdaters: {
     }
   },
   overlay_style: (value) => commands.changeOverlayStyleSetting(value as string),
+  overlay_opacity: (value) =>
+    commands.changeOverlayOpacitySetting(value as number),
+  send_partial_on_space: (value) =>
+    commands.changeSendPartialOnSpaceSetting(value as boolean),
   vad_enabled: (value) => commands.changeVadEnabledSetting(value as boolean),
   long_form_chunking: (value) =>
     commands.changeLongFormChunkingSetting(value as boolean),
