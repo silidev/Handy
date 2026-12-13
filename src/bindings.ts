@@ -579,6 +579,9 @@ async cancelOperation() : Promise<void> {
 async sendPartialRecording() : Promise<boolean> {
     return await TAURI_INVOKE("send_partial_recording");
 },
+async finishRecording() : Promise<void> {
+    await TAURI_INVOKE("finish_recording");
+},
 async isPortable() : Promise<boolean> {
     return await TAURI_INVOKE("is_portable");
 },

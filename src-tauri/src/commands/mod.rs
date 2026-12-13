@@ -25,6 +25,14 @@ pub fn send_partial_recording(app: AppHandle) -> bool {
 
 #[tauri::command]
 #[specta::specta]
+pub fn finish_recording(app: AppHandle) {
+    if let Some(c) = app.try_state::<crate::TranscriptionCoordinator>() {
+        c.finish_recording("overlay");
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn is_portable() -> bool {
     crate::portable::is_portable()
 }

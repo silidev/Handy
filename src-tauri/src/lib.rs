@@ -764,6 +764,7 @@ pub fn run(cli_args: CliArgs) {
             is_no_tray_flag_set,
             commands::cancel_operation,
             commands::send_partial_recording,
+            commands::finish_recording,
             commands::is_portable,
             commands::is_update_checks_locked,
             commands::get_app_dir_path,

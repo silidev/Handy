@@ -296,7 +296,7 @@ const RecordingOverlay: React.FC = () => {
         <i
           key={i}
           style={{
-            height: `${Math.max(3, Math.min(18, 3 + Math.pow(v, 0.7) * 15))}px`,
+            height: `${Math.max(6, Math.min(36, 6 + Math.pow(v, 0.7) * 30))}px`,
           }}
         />
       ))}
@@ -336,7 +336,10 @@ const RecordingOverlay: React.FC = () => {
       className="sx"
       aria-label={t("tray.cancel")}
       title={t("tray.cancel")}
-      onClick={() => commands.cancelOperation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        commands.cancelOperation();
+      }}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path
@@ -389,9 +392,30 @@ const RecordingOverlay: React.FC = () => {
     </span>
   );
   const noticeClass = shownNotice ? `cnotice level-${shownNotice.level}` : "";
-  const dismissNotice = shownNotice
-    ? () => commands.dismissOverlayNotice()
-    : undefined;
+  const isListening =
+    (!shownNotice && state === "recording") ||
+    (!shownNotice && state === "streaming" && phase === "listening");
+
+  const handleStageClick = (e: React.MouseEvent) => {
+    if (shownNotice) {
+      commands.dismissOverlayNotice();
+      return;
+    }
+    if (!isListening || !captureReady) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    commands.sendPartialRecording();
+  };
+
+  const handleStageContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (shownNotice) {
+      commands.dismissOverlayNotice();
+      return;
+    }
+    if (isListening) {
+      commands.finishRecording();
+    }
+  };
 
   // ---- Live overlay: a pill that sculpts open into a panel ----
   const liveNotice = state === "live_notice" ? shownNotice : null;
@@ -417,7 +441,12 @@ const RecordingOverlay: React.FC = () => {
     const collapsed = working && !hasText;
 
     return (
-      <div dir={direction} className={`ov-stage ${position}`}>
+      <div
+        dir={direction}
+        className={`ov-stage ${position} ${isListening ? "listening" : ""}`}
+        onClick={handleStageClick}
+        onContextMenu={handleStageContextMenu}
+      >
         {noticeProbe}
         <div
           key={session}
@@ -425,7 +454,6 @@ const RecordingOverlay: React.FC = () => {
             isVisible ? "" : "leaving"
           } ${noticeClass}`}
           style={liveNotice && !open ? { width: noticeWidth } : undefined}
-          onClick={dismissNotice}
         >
           <div className="stext">
             <div className="stext-clip">
@@ -479,13 +507,16 @@ const RecordingOverlay: React.FC = () => {
   return (
     <div
       dir={direction}
-      className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""}`}
+      className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""} ${
+        isListening ? "listening" : ""
+      }`}
+      onClick={handleStageClick}
+      onContextMenu={handleStageContextMenu}
     >
       {noticeProbe}
       <div
         className={`scard compact ${working && isVisible ? "cworking" : ""} ${noticeClass}`}
         style={shownNotice ? { width: noticeWidth } : undefined}
-        onClick={dismissNotice}
       >
         {shownNotice
           ? noticeRow

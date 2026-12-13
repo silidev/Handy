@@ -207,6 +207,7 @@ enum Effect {
 /// Commands processed sequentially by the coordinator thread.
 enum Command {
     Input(InputEvent),
+    FinishRecording { source: String },
     Cancel { recording_was_active: bool },
     ProcessingFinished,
 }
@@ -500,6 +501,15 @@ impl CoordinatorState {
         None
     }
 
+    fn on_finish_recording(&mut self, source: String) -> Option<Effect> {
+        let Stage::Recording(binding_id) = &self.stage else {
+            return None;
+        };
+        let binding_id = binding_id.clone();
+        self.pending_release = None;
+        Some(self.begin_processing(binding_id, source))
+    }
+
     fn on_cancel(&mut self, recording_was_active: bool) {
         self.pending_release = None;
         // An explicit cancel abandons any remembered start too — the user
@@ -623,6 +633,11 @@ impl TranscriptionCoordinator {
                                 run_effect(&app, &mut state, effect);
                             }
                         }
+                        Command::FinishRecording { source } => {
+                            if let Some(effect) = state.on_finish_recording(source) {
+                                run_effect(&app, &mut state, effect);
+                            }
+                        }
                         Command::Cancel {
                             recording_was_active,
                         } => {
@@ -707,6 +722,18 @@ impl TranscriptionCoordinator {
                 external,
                 received_at: Instant::now(),
             }))
+            .is_err()
+        {
+            warn!("Transcription coordinator channel closed");
+        }
+    }
+
+    pub fn finish_recording(&self, source: &str) {
+        if self
+            .tx
+            .send(Command::FinishRecording {
+                source: source.to_string(),
+            })
             .is_err()
         {
             warn!("Transcription coordinator channel closed");
@@ -1733,5 +1760,33 @@ mod tests {
             "held 400ms since the real key-down: must stop, not lock"
         );
         assert_eq!(state.stage, Stage::Processing);
+    }
+
+    #[test]
+    fn finish_recording_stops_active_recording_and_clears_pending_release() {
+        let mut state = CoordinatorState::new();
+        let t0 = Instant::now();
+        assert!(state.on_finish_recording("overlay".into()).is_none());
+
+        assert!(matches!(
+            state.on_input(input(ShortcutActivation::HoldOrToggle, true), t0),
+            Some(Effect::Start { .. })
+        ));
+        // Defer a release to populate pending_release before finish_recording.
+        assert!(state
+            .on_input(input(ShortcutActivation::HoldOrToggle, false), t0 + ms(20))
+            .is_none());
+        assert!(state.grace_deadline().is_some());
+
+        assert_eq!(
+            state.on_finish_recording("overlay".into()),
+            Some(Effect::Stop {
+                binding_id: "transcribe".into(),
+                hotkey_string: "overlay".into(),
+            })
+        );
+        assert_eq!(state.stage, Stage::Processing);
+        assert!(state.grace_deadline().is_none());
+        assert!(state.on_finish_recording("overlay".into()).is_none());
     }
 }

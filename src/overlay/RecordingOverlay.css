@@ -24,12 +24,12 @@
      the card's max footprint (--ov-work-w for compact, --ov-open-w for Live),
      since the card is anchored flush to the screen edge in CSS. Keep overlay.rs
      in sync when these change. */
-  --ov-rest-w: 196px; /* resting compact pill (minimal, recording) */
-  --ov-pill-w: 204px; /* base width / Live pill before it opens or collapses */
-  --ov-work-w: 216px; /* working pill (transcribing / polishing) -- wide enough to
+  --ov-rest-w: 320px; /* resting compact pill (minimal, recording) */
+  --ov-pill-w: 328px; /* base width / Live pill before it opens or collapses */
+  --ov-work-w: 328px; /* working pill (transcribing / polishing) -- wide enough to
                          center longer labels; shared by Live (collapsed) + minimal */
-  --ov-open-w: 392px; /* Live panel, expanded */
-  --ov-base-h: 40px; /* control-row height (.sbase) */
+  --ov-open-w: 440px; /* Live panel, expanded */
+  --ov-base-h: 80px; /* control-row height (.sbase) */
   --ov-cap-max-h: 64px; /* max height of the scrolling live-text region */
 }
 
@@ -71,6 +71,9 @@
 }
 .ov-stage.top {
   align-items: flex-start; /* top placement: flush to the top edge */
+}
+.ov-stage.listening {
+  cursor: pointer;
 }
 
 /* Compact pill: fade the whole container in/out (the pill itself never pops or
@@ -122,14 +125,14 @@
   /* Never wider than the window: an unaccounted content zoom degrades to a
      narrower card instead of clipping. 2px = our border (no border-box reset). */
   max-width: calc(100vw - 2px);
-  border-radius: 24px;
+  border-radius: 40px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   flex: none; /* hold our own width; never let the stage flex shrink the card */
   transform-origin: bottom center;
-  background: var(--s-surface);
-  border: 1px solid var(--s-border);
+  background: transparent;
+  border: 1px solid transparent;
   /* Flat: no drop shadow, no backdrop blur/saturate (was a glassy gradient look). */
   /* pop-in plays on mount; morph (width/radius) is a transition */
   animation: scard-pop 460ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -159,6 +162,8 @@
 .scard.open {
   width: var(--ov-open-w);
   border-radius: 16px;
+  background: var(--s-surface);
+  border-color: var(--s-border);
 }
 .scard.working {
   width: var(--ov-work-w);
@@ -183,6 +188,8 @@
 /* Notice: badge and title, in the pill and the Live panel. */
 .scard.cnotice {
   cursor: pointer;
+  background: var(--s-surface);
+  border-color: var(--s-border);
 }
 .scard.cnotice:not(.open) {
   border-radius: 24px;
@@ -303,12 +310,12 @@
 .sbase {
   height: var(--ov-base-h);
   flex: none; /* the control row never squashes; only the text region gives */
-  padding: 0 10px;
+  padding: 0 14px;
   display: grid;
-  /* Equal side columns (min 22px to hold the cancel button) keep the center item
+  /* Equal side columns (min 44px to hold the cancel button) keep the center item
      — waveform or label — centered whether the pill is at min width or content-
      sized. */
-  grid-template-columns: minmax(22px, 1fr) auto minmax(22px, 1fr);
+  grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr);
   align-items: center;
 }
 .sbase-l {
@@ -320,15 +327,16 @@
 .sbase-r {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   justify-self: end;
 }
 .sdot {
-  width: 7px;
-  height: 7px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   flex: none;
   box-sizing: border-box;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
   transition:
     background-color 180ms ease,
     opacity 180ms ease;
@@ -349,11 +357,11 @@
     box-shadow: 0 0 0 0 var(--s-accent-soft);
   }
   70% {
-    box-shadow: 0 0 0 7px transparent;
+    box-shadow: 0 0 0 12px transparent;
   }
 }
 .stimer {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--s-faint);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -370,16 +378,17 @@
 .swave {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   padding-right: 8px;
-  height: 18px;
+  height: 36px;
   flex: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 .swave i {
-  width: 4px;
-  min-height: 3px;
-  max-height: 18px;
-  border-radius: 2px;
+  width: 5px;
+  min-height: 6px;
+  max-height: 36px;
+  border-radius: 3px;
   background: var(--s-accent);
   transition:
     height 80ms linear,
@@ -387,7 +396,7 @@
     opacity 180ms ease;
 }
 .swave.arming i {
-  height: 6px !important;
+  height: 12px !important;
   background: var(--s-muted);
   opacity: 0.35;
   animation: swave-arming 900ms ease-in-out infinite;
@@ -419,19 +428,19 @@
   }
 }
 .sx {
-  width: 22px;
-  height: 22px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   flex: none;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--s-border);
   -webkit-appearance: none;
   appearance: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--s-muted);
-  background: var(--s-hair);
+  color: var(--color-text);
+  background: var(--s-surface);
   cursor: pointer;
   transition:
     background-color 150ms ease,
@@ -439,8 +448,8 @@
     transform 100ms ease;
 }
 .sx svg {
-  width: 9px;
-  height: 9px;
+  width: 18px;
+  height: 18px;
   display: block;
 }
 .sx:hover:not(:disabled) {
@@ -460,19 +469,20 @@
   color: var(--s-accent);
 }
 .sx-send-spin {
-  width: 11px;
-  height: 11px;
+  width: 22px;
+  height: 22px;
 }
 
 /* working state (transcribing / polishing) — spinner + label */
 .sspinner {
-  width: 13px;
-  height: 13px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  border: 2px solid var(--s-hair);
+  border: 2.5px solid var(--s-hair);
   border-top-color: var(--s-accent);
   animation: sspin 0.7s linear infinite;
   flex: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 @keyframes sspin {
   to {
@@ -480,8 +490,9 @@
   }
 }
 .swork-label {
-  font-size: 12px;
-  color: var(--s-muted);
+  font-size: 14px;
+  color: var(--color-text);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   white-space: nowrap;
   padding: 0 8px; /* breathing room from the spinner / cancel when content-sized */
   /* Safety net: ellipsize rather than clip if a label exceeds the max pill width. */
