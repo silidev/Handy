@@ -1489,6 +1489,10 @@ fn apply_settings_migrations(
             updated = true;
         }
     }
+    if settings.shortcut_activation != ShortcutActivation::Toggle {
+        settings.shortcut_activation = ShortcutActivation::Toggle;
+        updated = true;
+    }
 
     updated
 }

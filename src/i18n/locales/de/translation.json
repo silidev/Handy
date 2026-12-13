@@ -339,7 +339,7 @@
         "bindings": {
           "transcribe": {
             "name": "Transkriptions-Tastenkürzel",
-            "description": "Das Tastenkürzel zum Aufnehmen und Transkribieren deiner Stimme."
+            "description": "Das Tastenkürzel zum Starten der Aufnahme. Erneutes Drücken während der Aufnahme sendet das bisher Gesprochene (Beenden/Abbrechen mit Escape)."
           },
           "cancel": {
             "name": "Abbrechen-Tastenkürzel",

@@ -7,7 +7,6 @@ import { ShortcutInput } from "../ShortcutInput";
 import { SendPartialOnSpace } from "../SendPartialOnSpace";
 import { SettingsGroup } from "../../ui/SettingsGroup";
 import { OutputDeviceSelector } from "../OutputDeviceSelector";
-import { ShortcutActivationSetting } from "../ShortcutActivation";
 import { AudioFeedback } from "../AudioFeedback";
 import { useSettings } from "../../../hooks/useSettings";
 import { VolumeSlider } from "../VolumeSlider";
@@ -29,7 +28,6 @@ export const GeneralSettings: React.FC = () => {
     <div className="max-w-3xl w-full mx-auto space-y-6">
       <SettingsGroup title={t("settings.general.title")}>
         <ShortcutInput shortcutId="transcribe" grouped={true} />
-        <ShortcutActivationSetting descriptionMode="tooltip" grouped={true} />
         {/* Recording-only dynamic shortcuts remain hidden on Linux because of dynamic shortcut instability. */}
         {!isLinux && (
           <ShortcutInput shortcutId="finish_and_submit" grouped={true} />
