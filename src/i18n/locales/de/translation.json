@@ -352,6 +352,10 @@
           "send_partial": {
             "name": "Zwischensenden-Tastenkürzel (Alpha)",
             "description": "Transkribiert und fügt das bisher Gesprochene ein, während die Aufnahme weiterläuft."
+          },
+          "finish_and_submit": {
+            "name": "Beenden und Absenden",
+            "description": "Erkennt die restliche Aufnahme zu Ende, fügt den Text ein, sendet Enter und beendet die Aufnahme."
           }
         },
         "sendPartialOnSpace": {

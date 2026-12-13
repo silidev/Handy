@@ -756,6 +756,7 @@ impl ShortcutAction for TranscribeAction {
         play_feedback_sound(app, SoundType::Stop);
 
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
+        let force_auto_submit = shortcut_str == "finish_and_submit";
         let post_process = self.post_process;
         let cancel_generation = rm.cancel_generation();
 
@@ -910,6 +911,11 @@ impl ShortcutAction for TranscribeAction {
 
                             if final_text.is_empty() {
                                 finish_without_text(&ah, input_silent, sample_count, stop_time);
+                                if force_auto_submit {
+                                    if let Err(err) = crate::clipboard::send_enter_key(&ah) {
+                                        error!("Failed to send Enter after empty finish_and_submit: {}", err);
+                                    }
+                                }
                             } else {
                                 let ah_clone = ah.clone();
                                 let paste_time = Instant::now();
@@ -936,8 +942,19 @@ impl ShortcutAction for TranscribeAction {
                                         // UI while this paste ran.
                                         let owns_ui =
                                             || RECORDING_SESSION.load(Ordering::SeqCst) == session;
-                                        let (outcome, notice) =
-                                            match utils::paste(final_text, ah_clone.clone()) {
+                                        let paste_res = if force_auto_submit {
+                                            crate::clipboard::paste_with_options(
+                                                final_text,
+                                                ah_clone.clone(),
+                                                crate::clipboard::PasteOptions {
+                                                    auto_submit_override: Some(true),
+                                                    append_trailing_space_override: None,
+                                                },
+                                            )
+                                        } else {
+                                            utils::paste(final_text, ah_clone.clone())
+                                        };
+                                        let (outcome, notice) = match paste_res {
                                                 Ok(utils::PasteOutcome::Pasted) => {
                                                     debug!(
                                                         "Text pasted successfully in {:?}",
@@ -1099,6 +1116,21 @@ impl ShortcutAction for SendPartialAction {
     }
 }
 
+// Finish and Submit Action
+struct FinishAndSubmitAction;
+
+impl ShortcutAction for FinishAndSubmitAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        if let Some(coordinator) = app.try_state::<crate::TranscriptionCoordinator>() {
+            coordinator.finish_recording("finish_and_submit");
+        }
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        // Nothing to do on stop
+    }
+}
+
 // Test Action
 struct TestAction;
 
@@ -1146,6 +1178,10 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "send_partial_space".to_string(),
         Arc::new(SendPartialAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "finish_and_submit".to_string(),
+        Arc::new(FinishAndSubmitAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "test".to_string(),

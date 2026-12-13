@@ -919,6 +919,13 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String
     paste_with_options(text, app_handle, PasteOptions::default())
 }
 
+/// Sends a bare Enter/Return key press to the focused app.
+pub fn send_enter_key(app_handle: &AppHandle) -> Result<(), String> {
+    with_enigo(app_handle, |enigo| {
+        send_return_key(enigo, AutoSubmitKey::Enter)
+    })
+}
+
 /// Pastes `text` into the focused app with optional per-call overrides.
 pub fn paste_with_options(
     text: String,

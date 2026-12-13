@@ -1082,6 +1082,17 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: "escape".to_string(),
         },
     );
+    bindings.insert(
+        "finish_and_submit".to_string(),
+        ShortcutBinding {
+            id: "finish_and_submit".to_string(),
+            name: "Finish and Submit".to_string(),
+            description: "Finishes transcription, pastes it, presses Enter, and stops recording."
+                .to_string(),
+            default_binding: "super+enter".to_string(),
+            current_binding: "super+enter".to_string(),
+        },
+    );
 
     AppSettings {
         settings_schema_version: default_settings_schema_version(),

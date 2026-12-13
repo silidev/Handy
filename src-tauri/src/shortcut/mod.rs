@@ -63,7 +63,10 @@ pub fn init_shortcuts(app: &AppHandle) {
 /// Bindings that are only active while a recording is in progress and are
 /// registered/unregistered dynamically with the recording lifecycle.
 pub(crate) fn is_recording_only_binding(id: &str) -> bool {
-    matches!(id, "cancel" | "send_partial" | "send_partial_space")
+    matches!(
+        id,
+        "cancel" | "send_partial" | "send_partial_space" | "finish_and_submit"
+    )
 }
 
 /// Whether the recording lifecycle currently wants the dynamic recording-only
@@ -77,6 +80,8 @@ static CANCEL_REQUESTED: AtomicBool = AtomicBool::new(false);
 static CANCEL_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
 #[cfg(not(target_os = "linux"))]
 static SEND_PARTIAL_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
+#[cfg(not(target_os = "linux"))]
+static FINISH_AND_SUBMIT_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
 
 /// Register the cancel shortcut (called when recording starts)
 pub fn register_cancel_shortcut(app: &AppHandle) {
@@ -171,6 +176,13 @@ fn reconcile_cancel_shortcut(app: &AppHandle) {
             Some(space_binding),
             space_requested,
             &SEND_PARTIAL_REGISTERED,
+        );
+        reconcile_dynamic_binding_with(
+            app,
+            "finish_and_submit",
+            settings.bindings.get("finish_and_submit").cloned(),
+            requested,
+            &FINISH_AND_SUBMIT_REGISTERED,
         );
     }
 }

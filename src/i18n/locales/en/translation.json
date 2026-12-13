@@ -352,6 +352,10 @@
           "send_partial": {
             "name": "Send Partial Shortcut (Alpha)",
             "description": "Transcribes and pastes speech so far while keeping recording active."
+          },
+          "finish_and_submit": {
+            "name": "Finish and Submit",
+            "description": "Transcribes remaining speech, pastes it, presses Enter, and ends recording."
           }
         },
         "sendPartialOnSpace": {

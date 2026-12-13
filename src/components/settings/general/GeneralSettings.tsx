@@ -32,6 +32,9 @@ export const GeneralSettings: React.FC = () => {
         <ShortcutActivationSetting descriptionMode="tooltip" grouped={true} />
         {/* Recording-only dynamic shortcuts remain hidden on Linux because of dynamic shortcut instability. */}
         {!isLinux && (
+          <ShortcutInput shortcutId="finish_and_submit" grouped={true} />
+        )}
+        {!isLinux && (
           <SendPartialOnSpace descriptionMode="tooltip" grouped={true} />
         )}
       </SettingsGroup>
