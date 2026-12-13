@@ -141,6 +141,41 @@ pub fn map_azure_locale(lang: &str) -> String {
     .to_string()
 }
 
+/// Synchronous entry point for callers that may already run on a tokio worker
+/// (a nested `block_on` would panic). The request runs on a dedicated runtime
+/// that also owns the pooled HTTP connections; the caller blocks on a channel.
+pub fn transcribe_remote_blocking(
+    profile: &RemoteAsrProfile,
+    api_key: &str,
+    samples: &[f32],
+    language: Option<&str>,
+) -> Result<String> {
+    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+    let rt = match RUNTIME.get() {
+        Some(rt) => rt,
+        None => {
+            let built = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .thread_name("remote-asr")
+                .enable_all()
+                .build()
+                .map_err(|e| anyhow!("Failed to start remote ASR runtime: {e}"))?;
+            RUNTIME.get_or_init(|| built)
+        }
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    let profile = profile.clone();
+    let api_key = api_key.to_string();
+    let samples = samples.to_vec();
+    let language = language.map(str::to_string);
+    rt.spawn(async move {
+        let result = transcribe_remote(&profile, &api_key, &samples, language.as_deref()).await;
+        let _ = tx.send(result);
+    });
+    rx.recv()
+        .map_err(|_| anyhow!("Remote ASR task ended unexpectedly"))?
+}
+
 pub async fn transcribe_remote(
     profile: &RemoteAsrProfile,
     api_key: &str,

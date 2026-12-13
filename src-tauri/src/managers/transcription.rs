@@ -1221,12 +1221,12 @@ impl TranscriptionManager {
             applied_language_hint: lang.clone(),
             output_was_translated: false,
         };
-        let text = tauri::async_runtime::block_on(crate::remote_asr_client::transcribe_remote(
+        let text = crate::remote_asr_client::transcribe_remote_blocking(
             &profile,
             &api_key,
             &audio,
             lang.as_deref(),
-        ))?;
+        )?;
         Ok(RunOutcome {
             setup,
             text,
