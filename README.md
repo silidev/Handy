@@ -1,11 +1,20 @@
 # Handy
 
 > [!WARNING]
-> **ALPHA BUILD — EXPERIMENTAL:** This fork build includes experimental mid-recording partial send features and is **not yet recommended for production use**. Expect rough edges and breaking changes.
+> **ALPHA BUILD — EXPERIMENTAL:** This fork build includes experimental **mid-recording partial send** and **remote ASR API model** features and is **not yet recommended for production use**. Expect rough edges and breaking changes.
 >
-> **Why this fork:** Long dictations often benefit from sending finished sentences into the target app without interrupting your flow. The new **Send Partial** overlay button and configurable shortcut (`Ctrl+Alt+Enter` on Windows/Linux, `Option+Enter` on macOS) transcribe and paste speech so far while keeping the microphone recording.
+> **Why this fork:** Long dictations often benefit from sending finished sentences into the target app without interrupting your flow (**Send Partial** overlay button / `Ctrl+Alt+Enter` on Windows/Linux, `Option+Enter` on macOS), and certain setups benefit from optional cloud ASR APIs (such as Azure `MAI-Transcribe`) alongside Handy's local models.
 >
 > **Tested environment:** Tested on Windows 11 (x64).
+
+## Fork Changelog (since upstream `v0.10.3`)
+
+- **Remote ASR API Models** (**Models → Remote API Models**)
+  - **Microsoft Azure Speech (`MAI-Transcribe-2.5` / `MAI-Transcribe-2`)** — *tested on Windows 11 (x64)*
+  - **OpenAI-Compatible (`/audio/transcriptions`)** — *implemented, not yet live-tested*
+  - **Google Gemini (`generateContent`)** — *implemented, not yet live-tested*
+- **Mid-Recording Partial Send** — *tested on Windows 11 (x64)*
+  - Transcribe and paste speech so far in multiple segments without stopping the recording (`Send Partial` overlay button + configurable shortcut).
 
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/WVBeWsNXK4)
 
