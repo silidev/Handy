@@ -301,10 +301,12 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                 show_main_window(app);
             }
             "check_updates" => {
-                let settings = settings::get_settings(app);
-                if settings::update_checks_effectively_enabled(&settings) {
-                    show_main_window(app);
-                    let _ = app.emit("check-for-updates", ());
+                use tauri_plugin_opener::OpenerExt;
+                if let Err(e) = app
+                    .opener()
+                    .open_url("https://github.com/silidev/Handy", None::<&str>)
+                {
+                    log::error!("Failed to open fork GitHub page: {}", e);
                 }
             }
             "copy_last_transcript" => {
@@ -403,13 +405,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 #[tauri::command]
 #[specta::specta]
 fn trigger_update_check(app: AppHandle) -> Result<(), String> {
-    let settings = settings::get_settings(&app);
-    if !settings::update_checks_effectively_enabled(&settings) {
-        return Ok(());
-    }
-    app.emit("check-for-updates", ())
-        .map_err(|e| e.to_string())?;
-    Ok(())
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url("https://github.com/silidev/Handy", None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 /// Whether `--no-tray` was passed; the settings page then treats the tray as off.

@@ -1116,6 +1116,44 @@ impl ShortcutAction for SendPartialAction {
     }
 }
 
+// Finish on Space Action (same as pressing transcribe shortcut while recording)
+struct FinishOnSpaceAction;
+
+impl ShortcutAction for FinishOnSpaceAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        if let Some(coordinator) = app.try_state::<crate::TranscriptionCoordinator>() {
+            coordinator.finish_recording("transcribe");
+        }
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        // Nothing to do on stop
+    }
+}
+
+// Send Normal Space Action (for Shift+Space while recording)
+struct SendNormalSpaceAction;
+
+impl ShortcutAction for SendNormalSpaceAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        let app_clone = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            use enigo::{Direction, Key, Keyboard};
+            if let Some(enigo_state) = app_clone.try_state::<crate::input::EnigoState>() {
+                if let Ok(mut enigo) = enigo_state.0.lock() {
+                    if let Err(e) = enigo.key(Key::Unicode(' '), Direction::Click) {
+                        log::warn!("Failed to send normal space on Shift+Space: {}", e);
+                    }
+                }
+            }
+        });
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        // Nothing to do on stop
+    }
+}
+
 // Finish and Submit Action
 struct FinishAndSubmitAction;
 
@@ -1177,7 +1215,11 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     );
     map.insert(
         "send_partial_space".to_string(),
-        Arc::new(SendPartialAction) as Arc<dyn ShortcutAction>,
+        Arc::new(FinishOnSpaceAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "send_normal_space".to_string(),
+        Arc::new(SendNormalSpaceAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "finish_and_submit".to_string(),

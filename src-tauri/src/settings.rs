@@ -1163,7 +1163,7 @@ pub fn get_default_settings() -> AppSettings {
         language_detection_window_secs: default_language_detection_window_secs(),
         overlay_style: default_overlay_style(),
         overlay_opacity: default_overlay_opacity(),
-        send_partial_on_space: false,
+        send_partial_on_space: true,
         remote_asr_profiles: default_remote_asr_profiles(),
         remote_asr_api_keys: default_remote_asr_api_keys(),
     }

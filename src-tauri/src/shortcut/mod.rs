@@ -65,7 +65,7 @@ pub fn init_shortcuts(app: &AppHandle) {
 pub(crate) fn is_recording_only_binding(id: &str) -> bool {
     matches!(
         id,
-        "cancel" | "send_partial" | "send_partial_space" | "finish_and_submit"
+        "cancel" | "send_partial" | "send_partial_space" | "send_normal_space" | "finish_and_submit"
     )
 }
 
@@ -80,6 +80,8 @@ static CANCEL_REQUESTED: AtomicBool = AtomicBool::new(false);
 static CANCEL_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
 #[cfg(not(target_os = "linux"))]
 static SEND_PARTIAL_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
+#[cfg(not(target_os = "linux"))]
+static SEND_NORMAL_SPACE_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
 #[cfg(not(target_os = "linux"))]
 static FINISH_AND_SUBMIT_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
 
@@ -165,8 +167,8 @@ fn reconcile_cancel_shortcut(app: &AppHandle) {
         let space_requested = requested && settings.send_partial_on_space;
         let space_binding = ShortcutBinding {
             id: "send_partial_space".to_string(),
-            name: "Send Partial (Space)".to_string(),
-            description: "Triggers partial send on Space while recording.".to_string(),
+            name: "Finish on Space".to_string(),
+            description: "Finishes transcription on Space while recording.".to_string(),
             default_binding: "space".to_string(),
             current_binding: "space".to_string(),
         };
@@ -176,6 +178,20 @@ fn reconcile_cancel_shortcut(app: &AppHandle) {
             Some(space_binding),
             space_requested,
             &SEND_PARTIAL_REGISTERED,
+        );
+        let shift_space_binding = ShortcutBinding {
+            id: "send_normal_space".to_string(),
+            name: "Normal Space (Shift+Space)".to_string(),
+            description: "Types a normal space on Shift+Space while recording.".to_string(),
+            default_binding: "shift+space".to_string(),
+            current_binding: "shift+space".to_string(),
+        };
+        reconcile_dynamic_binding_with(
+            app,
+            "send_normal_space",
+            Some(shift_space_binding),
+            space_requested,
+            &SEND_NORMAL_SPACE_REGISTERED,
         );
         reconcile_dynamic_binding_with(
             app,
