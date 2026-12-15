@@ -363,8 +363,11 @@ fn place_windows_overlay(
     overlay_window: &tauri::webview::WebviewWindow,
     logical_width: f64,
     logical_height: f64,
+    preserve_position: bool,
 ) -> Result<(), String> {
-    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
+    };
 
     let monitor = get_monitor_with_cursor(app_handle)
         .ok_or_else(|| "failed to determine the monitor containing the cursor".to_string())?;
@@ -381,18 +384,15 @@ fn place_windows_overlay(
     let hwnd = overlay_window
         .hwnd()
         .map_err(|error| format!("failed to get overlay window handle: {error}"))?;
+    let flags = if preserve_position {
+        SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER
+    } else {
+        SWP_NOACTIVATE | SWP_NOZORDER
+    };
 
     unsafe {
-        SetWindowPos(
-            hwnd,
-            None,
-            x,
-            y,
-            width,
-            height,
-            SWP_NOACTIVATE | SWP_NOZORDER,
-        )
-        .map_err(|error| format!("failed to set overlay bounds: {error}"))?;
+        SetWindowPos(hwnd, None, x, y, width, height, flags)
+            .map_err(|error| format!("failed to set overlay bounds: {error}"))?;
     }
 
     log::debug!(
@@ -573,6 +573,9 @@ fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
         let shown_with_layer_shell = false;
 
         if !shown_with_layer_shell {
+            let preserve_position = overlay_window.is_visible().unwrap_or(false)
+                && state != "recording"
+                && state != "streaming";
             let size_started = std::time::Instant::now();
             #[cfg(not(target_os = "windows"))]
             let _ =
@@ -583,7 +586,7 @@ fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
 
             let pos_started = std::time::Instant::now();
             #[cfg(not(target_os = "windows"))]
-            let set_pos_elapsed =
+            let set_pos_elapsed = if !preserve_position {
                 if let Some((x, y)) = calculate_overlay_position(app_handle, width, height) {
                     let set_pos_started = std::time::Instant::now();
                     let _ = overlay_window
@@ -591,13 +594,20 @@ fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
                     set_pos_started.elapsed()
                 } else {
                     std::time::Duration::ZERO
-                };
+                }
+            } else {
+                std::time::Duration::ZERO
+            };
             #[cfg(target_os = "windows")]
             let set_pos_elapsed = {
                 let set_pos_started = std::time::Instant::now();
-                if let Err(error) =
-                    place_windows_overlay(app_handle, &overlay_window, width, height)
-                {
+                if let Err(error) = place_windows_overlay(
+                    app_handle,
+                    &overlay_window,
+                    width,
+                    height,
+                    preserve_position,
+                ) {
                     log::error!("Failed to place recording overlay: {error}");
                 }
                 set_pos_started.elapsed()
@@ -615,8 +625,12 @@ fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
             // Re-assert bounds after show(): the pre-show move crosses the DPI
             // boundary, and tao's WM_DPICHANGED reflow clobbers the first placement.
             #[cfg(target_os = "windows")]
-            if let Err(error) = place_windows_overlay(app_handle, &overlay_window, width, height) {
-                log::error!("Failed to re-assert recording overlay position: {error}");
+            if !preserve_position {
+                if let Err(error) =
+                    place_windows_overlay(app_handle, &overlay_window, width, height, false)
+                {
+                    log::error!("Failed to re-assert recording overlay position: {error}");
+                }
             }
 
             log::debug!(
@@ -739,7 +753,9 @@ fn update_overlay_position_on_main(app_handle: &AppHandle) {
                 "recording"
             };
             let (width, height) = overlay_dimensions(state);
-            if let Err(error) = place_windows_overlay(app_handle, &overlay_window, width, height) {
+            if let Err(error) =
+                place_windows_overlay(app_handle, &overlay_window, width, height, false)
+            {
                 log::error!("Failed to update recording overlay position: {error}");
             }
         }

@@ -1089,8 +1089,8 @@ pub fn get_default_settings() -> AppSettings {
             name: "Finish and Submit".to_string(),
             description: "Finishes transcription, pastes it, presses Enter, and stops recording."
                 .to_string(),
-            default_binding: "super+enter".to_string(),
-            current_binding: "super+enter".to_string(),
+            default_binding: "super+shift+y".to_string(),
+            current_binding: "super+shift+y".to_string(),
         },
     );
 

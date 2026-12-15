@@ -1,4 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "./RecordingOverlay.css";
@@ -401,14 +402,18 @@ const RecordingOverlay: React.FC = () => {
     (!shownNotice && state === "recording") ||
     (!shownNotice && state === "streaming" && phase === "listening");
 
-  const handleStageClick = (e: React.MouseEvent) => {
+  const handleStageClick = () => {
     if (shownNotice) {
       commands.dismissOverlayNotice();
-      return;
     }
-    if (!isListening || !captureReady) return;
+  };
+
+  const handleStageMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0 || shownNotice) return;
     if ((e.target as HTMLElement).closest("button")) return;
-    commands.sendPartialRecording();
+    getCurrentWindow()
+      .startDragging()
+      .catch(() => {});
   };
 
   const handleStageContextMenu = (e: React.MouseEvent) => {
@@ -455,6 +460,7 @@ const RecordingOverlay: React.FC = () => {
         className={`ov-stage ${position} ${isListening ? "listening" : ""}`}
         style={stageStyle}
         onClick={handleStageClick}
+        onMouseDown={handleStageMouseDown}
         onContextMenu={handleStageContextMenu}
       >
         {noticeProbe}
@@ -526,6 +532,7 @@ const RecordingOverlay: React.FC = () => {
       }`}
       style={stageStyle}
       onClick={handleStageClick}
+      onMouseDown={handleStageMouseDown}
       onContextMenu={handleStageContextMenu}
     >
       {noticeProbe}

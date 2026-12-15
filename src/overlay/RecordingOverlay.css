@@ -72,9 +72,6 @@
 .ov-stage.top {
   align-items: flex-start; /* top placement: flush to the top edge */
 }
-.ov-stage.listening {
-  cursor: pointer;
-}
 
 /* Compact pill: fade the whole container in/out (the pill itself never pops or
    morphs). */

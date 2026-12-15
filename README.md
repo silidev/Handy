@@ -5,7 +5,7 @@
 >
 > **Why this fork:** Long dictations often benefit from sending finished sentences into the target app without interrupting your flow (**Send Partial** overlay button / `Ctrl+Alt+Enter` on Windows/Linux, `Option+Enter` on macOS), and certain setups benefit from optional cloud ASR APIs (such as Azure `MAI-Transcribe`) alongside Handy's local models.
 >
-> **Tested environment:** Tested on Windows 11 (x64).
+> **Tested environment:** Tested on Windows 10 (x64).
 
 ## Fork Changelog (since upstream `v0.10.3`)
 
@@ -13,7 +13,7 @@
   - **Microsoft Azure Speech (`MAI-Transcribe-2.5` / `MAI-Transcribe-2`)** — *tested on Windows 11 (x64)*
   - **OpenAI-Compatible (`/audio/transcriptions`)** — *implemented, not yet live-tested*
   - **Google Gemini (`generateContent`)** — *implemented, not yet live-tested*
-- **Mid-Recording Partial Send** — *tested on Windows 11 (x64)*
+- **Mid-Recording Partial Send** — *tested on Windows 10 (x64)*
   - Transcribe and paste speech so far in multiple segments without stopping the recording (`Send Partial` overlay button + configurable shortcut).
 
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/WVBeWsNXK4)
