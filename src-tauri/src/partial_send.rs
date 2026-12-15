@@ -390,6 +390,7 @@ async fn process_partial_job(job: PartialJob) {
 
     let app_for_paste = app.clone();
     let post_process_failed = processed.post_process_failed;
+    let target_window = crate::actions::current_target_window();
     let paste_result = tauri::async_runtime::spawn_blocking(move || {
         utils::paste_with_options(
             final_text,
@@ -397,6 +398,7 @@ async fn process_partial_job(job: PartialJob) {
             PasteOptions {
                 auto_submit_override: Some(false),
                 append_trailing_space_override: Some(true),
+                target_window,
             },
         )
     })

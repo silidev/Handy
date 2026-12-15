@@ -903,6 +903,7 @@ fn sends_keys(paste_method: PasteMethod) -> bool {
 pub struct PasteOptions {
     pub auto_submit_override: Option<bool>,
     pub append_trailing_space_override: Option<bool>,
+    pub target_window: Option<crate::utils::TargetWindow>,
 }
 
 fn apply_trailing_space(text: String, append_trailing_space: bool) -> String {
@@ -935,11 +936,17 @@ pub fn paste_with_options(
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let settings = get_settings(&app_handle);
 
+    let uses_keys = sends_keys(settings.paste_method);
+    if uses_keys {
+        if let Some(target) = options.target_window {
+            crate::utils::restore_foreground_window(target);
+        }
+    }
+
     // Windows drops the keystrokes Handy sends to an elevated window and may
     // not say so, so ask before pasting instead of trusting the result. The
     // paste still runs as usual; only what Handy reports changes.
-    let blocked =
-        sends_keys(settings.paste_method) && crate::utils::foreground_window_is_elevated();
+    let blocked = uses_keys && crate::utils::foreground_window_is_elevated();
     let result = paste_as_configured(text, app_handle, settings, options);
     if !blocked {
         return result.map(|()| PasteOutcome::Pasted);

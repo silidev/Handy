@@ -392,6 +392,105 @@ pub fn apply_handy_gdk_backend() {
     }
 }
 
+/// Opaque handle to the foreground window captured when a recording starts,
+/// used to restore focus if the user switches windows before pasting.
+#[cfg(target_os = "windows")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TargetWindow(isize);
+
+#[cfg(not(target_os = "windows"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TargetWindow;
+
+/// Captures the current foreground window so focus can be restored before paste.
+pub fn capture_foreground_window() -> Option<TargetWindow> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+
+        let hwnd = unsafe { GetForegroundWindow() };
+        if hwnd.is_invalid() {
+            None
+        } else {
+            Some(TargetWindow(hwnd.0 as isize))
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}
+
+/// Brings `target` back to the foreground if another window is currently focused.
+/// Returns `true` when focus was switched.
+pub fn restore_foreground_window(target: TargetWindow) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::time::Duration;
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindow,
+            SetForegroundWindow, ShowWindow, SW_RESTORE,
+        };
+
+        let target_hwnd = HWND(target.0 as *mut std::ffi::c_void);
+        unsafe {
+            if !IsWindow(Some(target_hwnd)).as_bool() {
+                return false;
+            }
+            let fg_hwnd = GetForegroundWindow();
+            if fg_hwnd == target_hwnd {
+                return false;
+            }
+
+            if IsIconic(target_hwnd).as_bool() {
+                let _ = ShowWindow(target_hwnd, SW_RESTORE);
+            }
+
+            if !SetForegroundWindow(target_hwnd).as_bool() {
+                let cur_tid = GetCurrentThreadId();
+                let fg_tid = if fg_hwnd.is_invalid() {
+                    0
+                } else {
+                    GetWindowThreadProcessId(fg_hwnd, None)
+                };
+                let target_tid = GetWindowThreadProcessId(target_hwnd, None);
+
+                let attached_fg = fg_tid != 0
+                    && fg_tid != cur_tid
+                    && AttachThreadInput(cur_tid, fg_tid, true).as_bool();
+                let attached_target = target_tid != 0
+                    && target_tid != cur_tid
+                    && target_tid != fg_tid
+                    && AttachThreadInput(cur_tid, target_tid, true).as_bool();
+
+                let _ = SetForegroundWindow(target_hwnd);
+
+                if attached_target {
+                    let _ = AttachThreadInput(cur_tid, target_tid, false);
+                }
+                if attached_fg {
+                    let _ = AttachThreadInput(cur_tid, fg_tid, false);
+                }
+            }
+
+            if GetForegroundWindow() == target_hwnd {
+                std::thread::sleep(Duration::from_millis(50));
+                true
+            } else {
+                log::debug!("Could not restore target window to foreground before paste");
+                false
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = target;
+        false
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

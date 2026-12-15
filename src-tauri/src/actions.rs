@@ -109,6 +109,28 @@ const POST_PROCESS_TIMEOUT: Duration = Duration::from_secs(60);
 /// doesn't reset the tray or hide the overlay of a newer one.
 static RECORDING_SESSION: AtomicU64 = AtomicU64::new(0);
 
+/// Foreground window captured when the current recording session started,
+/// keyed by `RECORDING_SESSION`.
+static RECORDING_TARGET_WINDOW: std::sync::Mutex<Option<(u64, Option<utils::TargetWindow>)>> =
+    std::sync::Mutex::new(None);
+
+fn set_recording_target_window(session: u64, target: Option<utils::TargetWindow>) {
+    if let Ok(mut guard) = RECORDING_TARGET_WINDOW.lock() {
+        *guard = Some((session, target));
+    }
+}
+
+fn target_window_for_session(session: u64) -> Option<utils::TargetWindow> {
+    RECORDING_TARGET_WINDOW
+        .lock()
+        .ok()
+        .and_then(|guard| guard.filter(|(s, _)| *s == session).and_then(|(_, w)| w))
+}
+
+pub(crate) fn current_target_window() -> Option<utils::TargetWindow> {
+    target_window_for_session(RECORDING_SESSION.load(Ordering::SeqCst))
+}
+
 /// Drop guard that finishes the transcription pipeline, including immediate
 /// model unloading on early exits.
 struct FinishGuard(AppHandle, Arc<TranscriptionManager>);
@@ -516,6 +538,7 @@ pub(crate) async fn process_transcription_output(
 impl ShortcutAction for TranscribeAction {
     fn start(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
         let start_time = Instant::now();
+        let target_window = utils::capture_foreground_window();
         debug!("TranscribeAction::start called for binding: {}", binding_id);
 
         // Load model in the background
@@ -575,7 +598,8 @@ impl ShortcutAction for TranscribeAction {
         }
 
         let binding_id = binding_id.to_string();
-        RECORDING_SESSION.fetch_add(1, Ordering::SeqCst);
+        let session = RECORDING_SESSION.fetch_add(1, Ordering::SeqCst) + 1;
+        set_recording_target_window(session, target_window);
         crate::partial_send::reset_pending_indicator(app);
         let tray_started = Instant::now();
         set_tray_state(app, TrayIconState::Recording);
@@ -759,6 +783,8 @@ impl ShortcutAction for TranscribeAction {
         let force_auto_submit = shortcut_str == "finish_and_submit";
         let post_process = self.post_process;
         let cancel_generation = rm.cancel_generation();
+        let session = RECORDING_SESSION.load(Ordering::SeqCst);
+        let target_window = target_window_for_session(session);
 
         tauri::async_runtime::spawn(async move {
             let _guard = FinishGuard(ah.clone(), Arc::clone(&tm));
@@ -938,6 +964,9 @@ impl ShortcutAction for TranscribeAction {
                             if final_text.is_empty() {
                                 finish_without_text(&ah, input_silent, sample_count, stop_time);
                                 if force_auto_submit {
+                                    if let Some(target) = target_window {
+                                        utils::restore_foreground_window(target);
+                                    }
                                     if let Err(err) = crate::clipboard::send_enter_key(&ah) {
                                         error!("Failed to send Enter after empty finish_and_submit: {}", err);
                                     }
@@ -947,9 +976,6 @@ impl ShortcutAction for TranscribeAction {
                                 let paste_time = Instant::now();
                                 let post_process_failed = processed.post_process_failed;
                                 let rm_for_paste = Arc::clone(&rm);
-                                // Taken before the paste thread exists, and so
-                                // before the next session can start.
-                                let session = RECORDING_SESSION.load(Ordering::SeqCst);
                                 // Off the main thread: paste sleeps between steps, and a
                                 // paste into Handy's own windows needs the main thread free.
                                 std::thread::Builder::new()
@@ -968,18 +994,16 @@ impl ShortcutAction for TranscribeAction {
                                         // UI while this paste ran.
                                         let owns_ui =
                                             || RECORDING_SESSION.load(Ordering::SeqCst) == session;
-                                        let paste_res = if force_auto_submit {
-                                            crate::clipboard::paste_with_options(
-                                                final_text,
-                                                ah_clone.clone(),
-                                                crate::clipboard::PasteOptions {
-                                                    auto_submit_override: Some(true),
-                                                    append_trailing_space_override: None,
-                                                },
-                                            )
-                                        } else {
-                                            utils::paste(final_text, ah_clone.clone())
-                                        };
+                                        let paste_res = crate::clipboard::paste_with_options(
+                                            final_text,
+                                            ah_clone.clone(),
+                                            crate::clipboard::PasteOptions {
+                                                auto_submit_override: force_auto_submit
+                                                    .then_some(true),
+                                                append_trailing_space_override: None,
+                                                target_window,
+                                            },
+                                        );
                                         let (outcome, notice) = match paste_res {
                                                 Ok(utils::PasteOutcome::Pasted) => {
                                                     debug!(
