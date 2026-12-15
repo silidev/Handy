@@ -7,16 +7,23 @@
 >
 > **Tested environment:** Tested on Windows 10 (x64).
 
-## Fork Changelog (since upstream `v0.10.3`)
+## Differences from Upstream Handy
 
 - **Remote ASR API Models** (**Models → Remote API Models**)
-  - **Microsoft Azure Speech (`MAI-Transcribe-2.5` / `MAI-Transcribe-2`)** — *tested on Windows 11 (x64)*
-  - **OpenAI-Compatible (`/audio/transcriptions`)** — *implemented, not yet live-tested*
-  - **Google Gemini (`generateContent`)** — *implemented, not yet live-tested*
-- **Mid-Recording Partial Send** — *tested on Windows 10 (x64)*
-  - Transcribe and paste speech so far in multiple segments without stopping the recording (`Send Partial` overlay button + configurable shortcut).
-  - **Combined History Entry:** All partial segments and the final segment of a recording session are combined into a single history entry (and a single audio file) instead of creating separate entries per partial send.
+  - Optional cloud transcription providers alongside Handy's local models: Microsoft Azure Speech (`MAI-Transcribe-2.5` / `MAI-Transcribe-2`), OpenAI-compatible (`/audio/transcriptions`), and Google Gemini (`generateContent`).
+- **Mid-Recording Partial Send**
+  - Transcribe and paste speech so far in multiple segments without stopping the recording.
+  - **Combined History Entry:** All partial segments and the final segment of a recording session are combined into a single history entry and audio file instead of creating separate entries per partial send.
   - **Graceful Cancel:** Pressing `Escape` or clicking the Cancel button while a partial transcription is still running stops recording immediately, finishes and pastes any in-flight partial transcriptions, and then cancels (overlay stays visible until done).
+- **Shortcuts & Recording Controls**
+  - **Single Recording Shortcut:** One configurable shortcut starts recording and triggers partial send while recording (Shortcut Behavior selector is hidden; stopping/canceling uses `Escape` or the overlay).
+  - **Finish and Submit (`Super+Shift+Y`):** Finishes transcription, pastes it, presses `Enter`, and stops recording.
+  - **Send Partial on Space:** Optional setting to trigger partial send with `Space` while recording (`Shift+Space` types a literal space).
+- **Recording Overlay**
+  - Double-height overlay with configurable backdrop opacity (default `50%`), draggable from anywhere on the overlay surface.
+  - Dedicated **Send Partial** and **Cancel** buttons; right-clicking cancels recording (no click-to-transcribe on the backdrop).
+- **Updater & Packaging**
+  - Upstream auto-updater checks are disabled; fork builds are unsigned (`0.10.3-<N>`).
 
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/WVBeWsNXK4)
 
