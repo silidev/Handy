@@ -1,5 +1,6 @@
 use crate::actions::{complete_unless_cancelled, process_transcription_output};
 use crate::clipboard::PasteOptions;
+use crate::language_detection::LanguageDecision;
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
 use crate::managers::transcription::{LiveFlushHandle, Transcription, TranscriptionManager};
@@ -9,7 +10,7 @@ use log::{debug, error};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 use tokio::sync::{mpsc as tokio_mpsc, oneshot};
@@ -37,6 +38,52 @@ enum QueueItem {
 static QUEUE: OnceLock<tokio_mpsc::UnboundedSender<QueueItem>> = OnceLock::new();
 static PENDING_PARTIALS: AtomicU32 = AtomicU32::new(0);
 static WAV_SEQUENCE: AtomicU64 = AtomicU64::new(1);
+static SESSION_HISTORY: OnceLock<Mutex<SessionHistory>> = OnceLock::new();
+
+#[derive(Default)]
+struct SessionHistory {
+    entry_id: Option<i64>,
+    file_name: Option<String>,
+    samples: Vec<f32>,
+    raw_text: String,
+    post_processed_text: Option<String>,
+    post_process_prompt: Option<String>,
+    language: Option<LanguageDecision>,
+}
+
+fn session_history() -> &'static Mutex<SessionHistory> {
+    SESSION_HISTORY.get_or_init(|| Mutex::new(SessionHistory::default()))
+}
+
+fn append_text_segment(target: &mut String, segment: &str) {
+    let trimmed = segment.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    if !target.is_empty() {
+        target.push(' ');
+    }
+    target.push_str(trimmed);
+}
+
+fn append_optional_text_segment(target: &mut Option<String>, segment: Option<String>) {
+    let Some(segment) = segment else {
+        return;
+    };
+    let trimmed = segment.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    match target {
+        Some(existing) => {
+            if !existing.is_empty() {
+                existing.push(' ');
+            }
+            existing.push_str(trimmed);
+        }
+        None => *target = Some(trimmed.to_string()),
+    }
+}
 
 fn emit_pending_state(app: &AppHandle, pending: u32) {
     let _ = PartialSendStateEvent { pending }.emit(app);
@@ -85,11 +132,106 @@ pub fn has_pending_partials() -> bool {
     PENDING_PARTIALS.load(Ordering::SeqCst) > 0
 }
 
-/// Resets the pending partial indicator (e.g. when a new recording starts or
-/// when a recording is cancelled).
+/// Resets the pending partial indicator and clears the accumulated session
+/// history buffer (e.g. when a new recording starts or is cancelled).
 pub fn reset_pending_indicator(app: &AppHandle) {
     PENDING_PARTIALS.store(0, Ordering::SeqCst);
+    *session_history().lock().unwrap() = SessionHistory::default();
     emit_pending_state(app, 0);
+}
+
+/// Appends a segment's audio and transcription text into the current session's
+/// combined history entry, writing the updated WAV file and inserting or
+/// updating the single `HistoryEntry`.
+pub async fn record_session_history(
+    hm: &Arc<HistoryManager>,
+    samples: Vec<f32>,
+    raw_text: String,
+    post_process: bool,
+    post_processed_text: Option<String>,
+    post_process_prompt: Option<String>,
+    language: Option<LanguageDecision>,
+) {
+    let (entry_id, file_name, combined_samples, combined_raw, combined_post, combined_prompt, combined_lang) = {
+        let mut guard = session_history().lock().unwrap();
+        guard.samples.extend_from_slice(&samples);
+        append_text_segment(&mut guard.raw_text, &raw_text);
+        append_optional_text_segment(&mut guard.post_processed_text, post_processed_text);
+        if post_process_prompt.is_some() {
+            guard.post_process_prompt = post_process_prompt;
+        }
+        if guard.language.is_none() {
+            guard.language = language;
+        }
+        let file_name = guard
+            .file_name
+            .get_or_insert_with(|| partial_wav_filename(chrono::Utc::now().timestamp()))
+            .clone();
+        (
+            guard.entry_id,
+            file_name,
+            guard.samples.clone(),
+            guard.raw_text.clone(),
+            guard.post_processed_text.clone(),
+            guard.post_process_prompt.clone(),
+            guard.language.clone(),
+        )
+    };
+
+    let sample_count = combined_samples.len();
+    let wav_path = hm.recordings_dir().join(&file_name);
+    let wav_path_for_verify = wav_path.clone();
+    let wav_saved = match tauri::async_runtime::spawn_blocking(move || {
+        crate::audio_toolkit::save_wav_file(&wav_path, &combined_samples)
+    })
+    .await
+    {
+        Ok(Ok(())) => {
+            match crate::audio_toolkit::verify_wav_file(&wav_path_for_verify, sample_count) {
+                Ok(()) => true,
+                Err(e) => {
+                    error!("Combined session WAV verification failed: {e}");
+                    false
+                }
+            }
+        }
+        Ok(Err(e)) => {
+            error!("Failed to save combined session WAV file: {e}");
+            false
+        }
+        Err(e) => {
+            error!("Combined session WAV save task panicked: {e}");
+            false
+        }
+    };
+
+    if let Some(id) = entry_id {
+        if let Err(err) = hm.update_transcription(
+            id,
+            combined_raw,
+            combined_post,
+            combined_prompt,
+            combined_lang,
+        ) {
+            error!("Failed to update combined history entry {id}: {err}");
+        }
+    } else if wav_saved {
+        match hm.save_entry(
+            file_name,
+            combined_raw,
+            post_process,
+            combined_post,
+            combined_prompt,
+            combined_lang,
+        ) {
+            Ok(entry) => {
+                session_history().lock().unwrap().entry_id = Some(entry.id);
+            }
+            Err(err) => {
+                error!("Failed to save combined history entry: {err}");
+            }
+        }
+    }
 }
 
 /// Flushes audio accumulated so far in the active recording and enqueues it
@@ -162,39 +304,12 @@ async fn process_partial_job(job: PartialJob) {
     let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
     let hm = Arc::clone(&app.state::<Arc<HistoryManager>>());
 
-    let sample_count = samples.len();
-    let file_name = partial_wav_filename(chrono::Utc::now().timestamp());
-    let wav_path = hm.recordings_dir().join(&file_name);
-    let wav_path_for_verify = wav_path.clone();
-    let samples_for_wav = samples.clone();
-    let wav_handle = tauri::async_runtime::spawn_blocking(move || {
-        crate::audio_toolkit::save_wav_file(&wav_path, &samples_for_wav)
-    });
-
+    let samples_for_history = samples.clone();
     let tm_for_transcribe = Arc::clone(&tm);
     let transcription_result = tauri::async_runtime::spawn_blocking(move || {
         tm_for_transcribe.complete_partial(samples, live_rx)
     })
     .await;
-
-    let wav_saved = match wav_handle.await {
-        Ok(Ok(())) => match crate::audio_toolkit::verify_wav_file(&wav_path_for_verify, sample_count)
-        {
-            Ok(()) => true,
-            Err(e) => {
-                error!("Partial WAV verification failed: {e}");
-                false
-            }
-        },
-        Ok(Err(e)) => {
-            error!("Failed to save partial WAV file: {e}");
-            false
-        }
-        Err(e) => {
-            error!("Partial WAV save task panicked: {e}");
-            false
-        }
-    };
 
     if rm.was_cancelled_since(cancel_generation) {
         debug!("Partial send cancelled before output handling");
@@ -210,13 +325,16 @@ async fn process_partial_job(job: PartialJob) {
                 Notice::new(NoticeCode::TranscriptionFailed, NoticeSource::Dictation)
                     .with_detail(err.to_string()),
             );
-            if wav_saved {
-                if let Err(save_err) =
-                    hm.save_entry(file_name, String::new(), post_process, None, None, None)
-                {
-                    error!("Failed to save failed partial history entry: {save_err}");
-                }
-            }
+            record_session_history(
+                &hm,
+                samples_for_history,
+                String::new(),
+                post_process,
+                None,
+                None,
+                None,
+            )
+            .await;
             return;
         }
         Err(err) => {
@@ -245,18 +363,16 @@ async fn process_partial_job(job: PartialJob) {
         return;
     }
 
-    if wav_saved {
-        if let Err(err) = hm.save_entry(
-            file_name,
-            raw_text,
-            post_process,
-            processed.post_processed_text.clone(),
-            processed.post_process_prompt.clone(),
-            language,
-        ) {
-            error!("Failed to save partial history entry: {err}");
-        }
-    }
+    record_session_history(
+        &hm,
+        samples_for_history,
+        raw_text,
+        post_process,
+        processed.post_processed_text.clone(),
+        processed.post_process_prompt.clone(),
+        language,
+    )
+    .await;
 
     let Some(final_text) = complete_unless_cancelled(
         crate::transcription_hook::apply(&app, processed.final_text),
@@ -369,5 +485,20 @@ mod tests {
 
         PENDING_PARTIALS.store(0, Ordering::SeqCst);
         assert_eq!(has_pending_partials(), false);
+    }
+
+    #[test]
+    fn append_text_segments_joins_non_empty_parts() {
+        let mut combined = String::new();
+        append_text_segment(&mut combined, "  First sentence. ");
+        append_text_segment(&mut combined, "   ");
+        append_text_segment(&mut combined, "Second sentence.");
+        assert_eq!(combined, "First sentence. Second sentence.");
+
+        let mut opt = None;
+        append_optional_text_segment(&mut opt, None);
+        append_optional_text_segment(&mut opt, Some(" One ".to_string()));
+        append_optional_text_segment(&mut opt, Some("Two".to_string()));
+        assert_eq!(opt, Some("One Two".to_string()));
     }
 }

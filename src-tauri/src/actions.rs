@@ -795,15 +795,27 @@ impl ShortcutAction for TranscribeAction {
                     let silent = input_silent && !rm.had_partial_send();
                     finish_without_text(&ah, silent, 0, stop_time);
                 } else {
-                    // Save WAV concurrently with transcription
+                    // Save WAV concurrently with transcription (unless partials already own the session WAV)
                     let sample_count = samples.len();
+                    let samples_for_session_history = if rm.had_partial_send() {
+                        Some(samples.clone())
+                    } else {
+                        None
+                    };
                     let file_name = format!("handy-{}.wav", chrono::Utc::now().timestamp());
-                    let wav_path = hm.recordings_dir().join(&file_name);
-                    let wav_path_for_verify = wav_path.clone();
-                    let samples_for_wav = samples.clone();
-                    let wav_handle = tauri::async_runtime::spawn_blocking(move || {
-                        crate::audio_toolkit::save_wav_file(&wav_path, &samples_for_wav)
-                    });
+                    let wav_handle = if samples_for_session_history.is_none() {
+                        let wav_path = hm.recordings_dir().join(&file_name);
+                        let wav_path_for_verify = wav_path.clone();
+                        let samples_for_wav = samples.clone();
+                        Some((
+                            wav_path_for_verify,
+                            tauri::async_runtime::spawn_blocking(move || {
+                                crate::audio_toolkit::save_wav_file(&wav_path, &samples_for_wav)
+                            }),
+                        ))
+                    } else {
+                        None
+                    };
 
                     // Transcribe concurrently with WAV save: the live decode's
                     // result when it has one (all audio was already fed to it),
@@ -814,27 +826,30 @@ impl ShortcutAction for TranscribeAction {
                     crate::partial_send::wait_for_pending_partials().await;
 
                     // Await WAV save and verify
-                    let wav_saved = match wav_handle.await {
-                        Ok(Ok(())) => {
-                            match crate::audio_toolkit::verify_wav_file(
-                                &wav_path_for_verify,
-                                sample_count,
-                            ) {
-                                Ok(()) => true,
-                                Err(e) => {
-                                    error!("WAV verification failed: {}", e);
-                                    false
+                    let wav_saved = match wav_handle {
+                        Some((wav_path_for_verify, handle)) => match handle.await {
+                            Ok(Ok(())) => {
+                                match crate::audio_toolkit::verify_wav_file(
+                                    &wav_path_for_verify,
+                                    sample_count,
+                                ) {
+                                    Ok(()) => true,
+                                    Err(e) => {
+                                        error!("WAV verification failed: {}", e);
+                                        false
+                                    }
                                 }
                             }
-                        }
-                        Ok(Err(e)) => {
-                            error!("Failed to save WAV file: {}", e);
-                            false
-                        }
-                        Err(e) => {
-                            error!("WAV save task panicked: {}", e);
-                            false
-                        }
+                            Ok(Err(e)) => {
+                                error!("Failed to save WAV file: {}", e);
+                                false
+                            }
+                            Err(e) => {
+                                error!("WAV save task panicked: {}", e);
+                                false
+                            }
+                        },
+                        None => false,
                     };
 
                     if rm.was_cancelled_since(cancel_generation) {
@@ -881,8 +896,19 @@ impl ShortcutAction for TranscribeAction {
                                 return;
                             }
 
-                            // Save to history if WAV was saved
-                            if wav_saved {
+                            // Save to history (combining with partial sends if any were used)
+                            if let Some(final_samples) = samples_for_session_history {
+                                crate::partial_send::record_session_history(
+                                    &hm,
+                                    final_samples,
+                                    transcription,
+                                    post_process,
+                                    processed.post_processed_text.clone(),
+                                    processed.post_process_prompt.clone(),
+                                    language,
+                                )
+                                .await;
+                            } else if wav_saved {
                                 if let Err(err) = hm.save_entry(
                                     file_name,
                                     transcription,
@@ -1049,7 +1075,18 @@ impl ShortcutAction for TranscribeAction {
                                 .with_detail(err.to_string()),
                             );
                             // Save entry with empty text so user can retry
-                            if wav_saved {
+                            if let Some(final_samples) = samples_for_session_history {
+                                crate::partial_send::record_session_history(
+                                    &hm,
+                                    final_samples,
+                                    String::new(),
+                                    post_process,
+                                    None,
+                                    None,
+                                    None,
+                                )
+                                .await;
+                            } else if wav_saved {
                                 if let Err(save_err) = hm.save_entry(
                                     file_name,
                                     String::new(),
