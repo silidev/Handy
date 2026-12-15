@@ -3,7 +3,7 @@
 > [!WARNING]
 > **ALPHA BUILD — EXPERIMENTAL:** This fork build includes experimental **mid-recording partial send** and **remote ASR API model** features and is **not yet recommended for production use**. Expect rough edges and breaking changes.
 >
-> **Why this fork:** Long dictations often benefit from sending finished sentences into the target app without interrupting your flow (**Send Partial** overlay button / `Ctrl+Alt+Enter` on Windows/Linux, `Option+Enter` on macOS), and certain setups benefit from optional cloud ASR APIs (such as Azure `MAI-Transcribe`) alongside Handy's local models.
+> **Why this fork:** Long dictations often benefit from sending finished sentences into the target app without interrupting your flow (**Send Partial** overlay button / `Space` while recording), and certain setups benefit from optional cloud ASR APIs (such as Azure `MAI-Transcribe`) alongside Handy's local models.
 >
 > **Tested environment:** Tested on Windows 10 (x64).
 
@@ -16,7 +16,7 @@
   - **Combined History Entry:** All partial segments and the final segment of a recording session are combined into a single history entry and audio file instead of creating separate entries per partial send.
   - **Graceful Cancel:** Pressing `Escape` or clicking the Cancel button while a partial transcription is still running stops recording immediately, finishes and pastes any in-flight partial transcriptions, and then cancels (overlay stays visible until done).
 - **Shortcuts & Recording Controls**
-  - **Single Recording Shortcut:** One configurable shortcut starts recording and triggers partial send while recording (Shortcut Behavior selector is hidden; stopping/canceling uses `Escape` or the overlay).
+  - **Toggle-Only Recording Shortcut:** The transcribe shortcut starts recording and finishes/transcribes it on the next press (Shortcut Behavior selector is hidden; `Escape` or the overlay cancels).
   - **Finish and Submit (`Super+Shift+Y`):** Finishes transcription, pastes it, presses `Enter`, and stops recording.
   - **Send Partial on Space:** Optional setting to trigger partial send with `Space` while recording (`Shift+Space` types a literal space).
 - **Recording Overlay**

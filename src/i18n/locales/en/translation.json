@@ -339,7 +339,7 @@
         "bindings": {
           "transcribe": {
             "name": "Transcribe Shortcut",
-            "description": "The keyboard shortcut to start recording. Press it again while recording to send speech so far (use Escape to cancel)."
+            "description": "The keyboard shortcut to record and transcribe your voice."
           },
           "cancel": {
             "name": "Cancel Shortcut",
