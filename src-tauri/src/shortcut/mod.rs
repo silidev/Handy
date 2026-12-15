@@ -167,8 +167,8 @@ fn reconcile_cancel_shortcut(app: &AppHandle) {
         let space_requested = requested && settings.send_partial_on_space;
         let space_binding = ShortcutBinding {
             id: "send_partial_space".to_string(),
-            name: "Finish on Space".to_string(),
-            description: "Finishes transcription on Space while recording.".to_string(),
+            name: "Send Partial (Space)".to_string(),
+            description: "Triggers partial send on Space while recording.".to_string(),
             default_binding: "space".to_string(),
             current_binding: "space".to_string(),
         };
