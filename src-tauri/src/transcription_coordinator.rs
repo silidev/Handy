@@ -597,6 +597,7 @@ impl TranscriptionCoordinator {
         thread::spawn(move || {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut state = CoordinatorState::new();
+                let mut win_guard_active = false;
 
                 loop {
                     let cmd = if let Some(deadline) = state.grace_deadline() {
@@ -610,6 +611,7 @@ impl TranscriptionCoordinator {
                                 if !was_locked && state.is_recording_locked() {
                                     emit_recording_phase(&app, RecordingPhase::Locked);
                                 }
+                                sync_win_key_guard(&state, &mut win_guard_active);
                                 continue;
                             }
                             Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -658,6 +660,11 @@ impl TranscriptionCoordinator {
                     if !was_locked && state.is_recording_locked() {
                         emit_recording_phase(&app, RecordingPhase::Locked);
                     }
+                    sync_win_key_guard(&state, &mut win_guard_active);
+                }
+                #[cfg(target_os = "windows")]
+                if win_guard_active {
+                    crate::win_key_guard::set_active(false);
                 }
                 debug!("Transcription coordinator exited");
             }));
@@ -756,6 +763,15 @@ impl TranscriptionCoordinator {
         if self.tx.send(Command::ProcessingFinished).is_err() {
             warn!("Transcription coordinator channel closed");
         }
+    }
+}
+
+fn sync_win_key_guard(state: &CoordinatorState, active: &mut bool) {
+    let should_be_active = !matches!(state.stage, Stage::Idle);
+    if should_be_active != *active {
+        *active = should_be_active;
+        #[cfg(target_os = "windows")]
+        crate::win_key_guard::set_active(should_be_active);
     }
 }
 
