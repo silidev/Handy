@@ -15,6 +15,7 @@
   - **Google Gemini (`generateContent`)** — *implemented, not yet live-tested*
 - **Mid-Recording Partial Send** — *tested on Windows 10 (x64)*
   - Transcribe and paste speech so far in multiple segments without stopping the recording (`Send Partial` overlay button + configurable shortcut).
+  - **Graceful Cancel:** Pressing `Escape` or clicking the Cancel button while a partial transcription is still running stops recording immediately, finishes and pastes any in-flight partial transcriptions, and then cancels (overlay stays visible until done).
 
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/WVBeWsNXK4)
 

@@ -216,19 +216,10 @@ unsafe fn process_integrity_level(
     Ok(*GetSidSubAuthority(sid, count.saturating_sub(1)))
 }
 
-/// Centralized cancellation function that can be called from anywhere in the app.
-/// Handles cancelling both recording and transcription operations and updates UI state.
-pub fn cancel_current_operation(app: &AppHandle) {
-    info!("Initiating operation cancellation...");
+static CANCEL_DEFERRED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
-    // Unregister the cancel shortcut asynchronously
-    shortcut::unregister_cancel_shortcut(app);
-
-    // Cancel any ongoing recording
-    let audio_manager = app.state::<Arc<AudioRecordingManager>>();
-    let recording_was_active = audio_manager.is_recording();
-    audio_manager.cancel_recording();
-
+fn finish_cancellation(app: &AppHandle, recording_was_active: bool) {
     // Abandon any live streaming transcription, and stop a transcription
     // already in progress
     let tm = app.state::<Arc<TranscriptionManager>>();
@@ -251,6 +242,52 @@ pub fn cancel_current_operation(app: &AppHandle) {
     }
 
     info!("Operation cancellation completed - returned to idle state");
+}
+
+/// Centralized cancellation function that can be called from anywhere in the app.
+/// Handles cancelling both recording and transcription operations and updates UI state.
+///
+/// If mid-recording partial transcriptions are still queued or running, the active
+/// recording is discarded immediately while pending partials are allowed to finish
+/// transcribing and pasting before cancellation completes.
+pub fn cancel_current_operation(app: &AppHandle) {
+    use std::sync::atomic::Ordering;
+
+    if CANCEL_DEFERRED.load(Ordering::SeqCst) {
+        info!("Cancellation already waiting for pending partial transcriptions");
+        return;
+    }
+
+    info!("Initiating operation cancellation...");
+
+    // Unregister the cancel shortcut asynchronously
+    shortcut::unregister_cancel_shortcut(app);
+
+    let audio_manager = app.state::<Arc<AudioRecordingManager>>();
+    if crate::partial_send::has_pending_partials()
+        && CANCEL_DEFERRED
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+    {
+        info!("Pending partial transcriptions active; discarding recording and waiting before cancelling");
+        let recording_was_active = audio_manager.discard_active_recording();
+        set_tray_state(app, crate::tray::TrayIconState::Transcribing);
+        crate::overlay::show_transcribing_overlay(app);
+
+        let app_handle = app.clone();
+        tauri::async_runtime::spawn(async move {
+            crate::partial_send::wait_for_pending_partials().await;
+            let audio_manager = app_handle.state::<Arc<AudioRecordingManager>>();
+            audio_manager.cancel_recording();
+            finish_cancellation(&app_handle, recording_was_active);
+            CANCEL_DEFERRED.store(false, Ordering::SeqCst);
+        });
+        return;
+    }
+
+    let recording_was_active = audio_manager.is_recording();
+    audio_manager.cancel_recording();
+    finish_cancellation(app, recording_was_active);
 }
 
 /// Check if using the Wayland display server protocol

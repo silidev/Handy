@@ -79,6 +79,12 @@ fn queue_sender() -> &'static tokio_mpsc::UnboundedSender<QueueItem> {
     })
 }
 
+/// Returns `true` if any mid-recording partial transcription is currently
+/// queued or running.
+pub fn has_pending_partials() -> bool {
+    PENDING_PARTIALS.load(Ordering::SeqCst) > 0
+}
+
 /// Resets the pending partial indicator (e.g. when a new recording starts or
 /// when a recording is cancelled).
 pub fn reset_pending_indicator(app: &AppHandle) {
@@ -351,5 +357,17 @@ mod tests {
 
             assert_eq!(*log.lock().unwrap(), vec![1, 2, 3]);
         });
+    }
+
+    #[test]
+    fn has_pending_partials_tracks_counter() {
+        PENDING_PARTIALS.store(0, Ordering::SeqCst);
+        assert_eq!(has_pending_partials(), false);
+
+        PENDING_PARTIALS.fetch_add(1, Ordering::SeqCst);
+        assert_eq!(has_pending_partials(), true);
+
+        PENDING_PARTIALS.store(0, Ordering::SeqCst);
+        assert_eq!(has_pending_partials(), false);
     }
 }
