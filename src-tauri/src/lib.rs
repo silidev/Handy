@@ -10,6 +10,7 @@ pub mod cli;
 mod clipboard;
 mod commands;
 pub mod engine_supervisor;
+mod floating_button;
 mod helpers;
 mod input;
 mod language_detection;
@@ -402,6 +403,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
+
+    // Create the semi-transparent floating trigger button
+    floating_button::create_floating_button(app_handle);
 }
 
 #[tauri::command]
@@ -768,6 +772,10 @@ pub fn run(cli_args: CliArgs) {
             commands::cancel_operation,
             commands::send_partial_recording,
             commands::finish_recording,
+            commands::finish_and_submit_recording,
+            commands::start_recording_from_floating_button,
+            commands::move_floating_button,
+            commands::save_floating_button_position,
             commands::is_portable,
             commands::is_update_checks_locked,
             commands::get_app_dir_path,

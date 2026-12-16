@@ -1054,7 +1054,8 @@
     "transcribing": "Transkribiere...",
     "processing": "Verarbeite...",
     "loadingModel": "Modell wird geladen...",
-    "sendPartial": "Bisheriges senden (Aufnahme läuft weiter)"
+    "sendPartial": "Bisheriges senden (Aufnahme läuft weiter)",
+    "finishAndSubmit": "Beenden, einfügen & Enter senden"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} blockiert möglicherweise 1 Tastenkürzel",
@@ -1070,5 +1071,8 @@
   "app": {
     "alphaBadge": "ALPHA",
     "alphaTooltip": "Experimentelle Alpha-Version (inkl. Zwischensenden während der Aufnahme)."
+  },
+  "floatingButton": {
+    "startRecording": "Transkription starten (ziehen zum Verschieben)"
   }
 }

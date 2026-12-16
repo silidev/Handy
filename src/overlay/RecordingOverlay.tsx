@@ -337,6 +337,30 @@ const RecordingOverlay: React.FC = () => {
     </button>
   );
 
+  const finishAndSubmitBtn = (
+    <button
+      className="sx sx-submit"
+      aria-label={t("overlay.finishAndSubmit")}
+      title={t("overlay.finishAndSubmit")}
+      disabled={!captureReady}
+      onClick={(e) => {
+        e.stopPropagation();
+        commands.finishAndSubmitRecording();
+      }}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M12.5 4.5 V8.5 H4 M4 8.5 L7.5 5 M4 8.5 L7.5 12"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </svg>
+    </button>
+  );
+
   const cancelBtn = (
     <button
       className="sx"
@@ -369,6 +393,7 @@ const RecordingOverlay: React.FC = () => {
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && sendBtn}
+        {showCancel && finishAndSubmitBtn}
         {showCancel && cancelBtn}
       </div>
     </div>

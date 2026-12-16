@@ -1054,7 +1054,8 @@
     "transcribing": "جاري التفريغ...",
     "processing": "جاري المعالجة...",
     "loadingModel": "جارٍ تحميل النموذج...",
-    "sendPartial": "Send so far (keep recording)"
+    "sendPartial": "Send so far (keep recording)",
+    "finishAndSubmit": "Finish, paste & press Enter"
   },
   "secureInput": {
     "blockedWithCulprit_one": "قد يحظر {{name}} اختصارًا واحدًا",
@@ -1070,5 +1071,8 @@
   "app": {
     "alphaBadge": "ALPHA",
     "alphaTooltip": "Experimental Alpha build (includes mid-recording partial send)."
+  },
+  "floatingButton": {
+    "startRecording": "Start transcription (drag to move)"
   }
 }

@@ -1054,7 +1054,8 @@
     "transcribing": "Đang chuyển đổi...",
     "processing": "Đang xử lý...",
     "loadingModel": "Đang tải mô hình...",
-    "sendPartial": "Send so far (keep recording)"
+    "sendPartial": "Send so far (keep recording)",
+    "finishAndSubmit": "Finish, paste & press Enter"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} có thể đang chặn 1 phím tắt",
@@ -1070,5 +1071,8 @@
   "app": {
     "alphaBadge": "ALPHA",
     "alphaTooltip": "Experimental Alpha build (includes mid-recording partial send)."
+  },
+  "floatingButton": {
+    "startRecording": "Start transcription (drag to move)"
   }
 }

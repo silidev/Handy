@@ -603,6 +603,12 @@ pub struct AppSettings {
     /// When true, pressing Space while recording triggers partial send (Shift+Space types Space).
     #[serde(default)]
     pub send_partial_on_space: bool,
+    /// Saved physical X position of the floating trigger button.
+    #[serde(default)]
+    pub floating_button_x: Option<i32>,
+    /// Saved physical Y position of the floating trigger button.
+    #[serde(default)]
+    pub floating_button_y: Option<i32>,
     #[serde(default = "default_remote_asr_profiles")]
     pub remote_asr_profiles: Vec<RemoteAsrProfile>,
     #[serde(default = "default_remote_asr_api_keys")]
@@ -1164,6 +1170,8 @@ pub fn get_default_settings() -> AppSettings {
         overlay_style: default_overlay_style(),
         overlay_opacity: default_overlay_opacity(),
         send_partial_on_space: true,
+        floating_button_x: None,
+        floating_button_y: None,
         remote_asr_profiles: default_remote_asr_profiles(),
         remote_asr_api_keys: default_remote_asr_api_keys(),
     }

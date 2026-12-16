@@ -1054,7 +1054,8 @@
     "transcribing": "Mentranskripsikan...",
     "processing": "Memproses...",
     "loadingModel": "Memuat model...",
-    "sendPartial": "Send so far (keep recording)"
+    "sendPartial": "Send so far (keep recording)",
+    "finishAndSubmit": "Finish, paste & press Enter"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} mungkin memblokir 1 pintasan",
@@ -1070,5 +1071,8 @@
   "app": {
     "alphaBadge": "ALPHA",
     "alphaTooltip": "Experimental Alpha build (includes mid-recording partial send)."
+  },
+  "floatingButton": {
+    "startRecording": "Start transcription (drag to move)"
   }
 }

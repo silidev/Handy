@@ -33,6 +33,33 @@ pub fn finish_recording(app: AppHandle) {
 
 #[tauri::command]
 #[specta::specta]
+pub fn finish_and_submit_recording(app: AppHandle) {
+    if let Some(c) = app.try_state::<crate::TranscriptionCoordinator>() {
+        c.finish_recording("finish_and_submit");
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn start_recording_from_floating_button(app: AppHandle) {
+    crate::floating_button::hide_floating_button(&app);
+    crate::signal_handle::send_transcription_input(&app, "transcribe", "floating_button");
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn move_floating_button(app: AppHandle, x: i32, y: i32) {
+    crate::floating_button::move_floating_button(&app, x, y);
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn save_floating_button_position(app: AppHandle, x: i32, y: i32) {
+    crate::floating_button::save_floating_button_position(&app, x, y);
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn is_portable() -> bool {
     crate::portable::is_portable()
 }

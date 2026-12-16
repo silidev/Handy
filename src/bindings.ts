@@ -598,6 +598,18 @@ async sendPartialRecording() : Promise<boolean> {
 async finishRecording() : Promise<void> {
     await TAURI_INVOKE("finish_recording");
 },
+async finishAndSubmitRecording() : Promise<void> {
+    await TAURI_INVOKE("finish_and_submit_recording");
+},
+async startRecordingFromFloatingButton() : Promise<void> {
+    await TAURI_INVOKE("start_recording_from_floating_button");
+},
+async moveFloatingButton(x: number, y: number) : Promise<void> {
+    await TAURI_INVOKE("move_floating_button", { x, y });
+},
+async saveFloatingButtonPosition(x: number, y: number) : Promise<void> {
+    await TAURI_INVOKE("save_floating_button_position", { x, y });
+},
 async isPortable() : Promise<boolean> {
     return await TAURI_INVOKE("is_portable");
 },
