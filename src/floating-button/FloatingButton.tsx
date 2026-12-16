@@ -35,7 +35,9 @@ const FloatingButton: React.FC = () => {
   useEffect(() => {
     commands
       .getAppSettings()
-      .then((s) => {
+      .then((res) => {
+        if (res.status !== "ok") return;
+        const s = res.data;
         if (typeof s.floating_button_size === "number") {
           setSize(s.floating_button_size);
         }
