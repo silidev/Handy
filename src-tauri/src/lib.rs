@@ -114,13 +114,55 @@ fn build_console_filter() -> env_filter::Filter {
     builder.build()
 }
 
+fn center_main_window_max_height(main_window: &tauri::WebviewWindow) {
+    let monitor = main_window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| main_window.primary_monitor().ok().flatten());
+    let Some(monitor) = monitor else {
+        return;
+    };
+    let wa = monitor.work_area();
+    let scale = monitor.scale_factor();
+    let default_w = (utils::MAIN_WINDOW_SIZE.0 * scale).round() as u32;
+    let default_h = (utils::MAIN_WINDOW_SIZE.1 * scale).round() as u32;
+    let current_inner = main_window
+        .inner_size()
+        .unwrap_or(tauri::PhysicalSize::new(default_w, default_h));
+    let current_outer = main_window.outer_size().unwrap_or(current_inner);
+    let chrome_w = current_outer.width.saturating_sub(current_inner.width);
+    let mut chrome_h = current_outer.height.saturating_sub(current_inner.height);
+    if chrome_h == 0 {
+        chrome_h = (38.0 * scale).round() as u32;
+    }
+
+    let target_inner_h = wa.size.height.saturating_sub(chrome_h).max(current_inner.height);
+    let target_outer_w = current_inner.width + chrome_w;
+    let x = wa.position.x + ((wa.size.width as i32 - target_outer_w as i32) / 2).max(0);
+    let y = wa.position.y;
+
+    let _ = main_window.set_size(tauri::Size::Physical(tauri::PhysicalSize::new(
+        current_inner.width,
+        target_inner_h,
+    )));
+    let _ = main_window.set_position(tauri::Position::Physical(tauri::PhysicalPosition::new(x, y)));
+}
+
 fn show_main_window(app: &AppHandle) {
     if let Some(main_window) = app.get_webview_window("main") {
+        let was_visible = main_window.is_visible().unwrap_or(false);
         if let Err(e) = main_window.unminimize() {
             log::error!("Failed to unminimize webview window: {}", e);
         }
+        if !was_visible {
+            center_main_window_max_height(&main_window);
+        }
         if let Err(e) = main_window.show() {
             log::error!("Failed to show webview window: {}", e);
+        }
+        if !was_visible {
+            center_main_window_max_height(&main_window);
         }
         if let Err(e) = main_window.set_focus() {
             log::error!("Failed to focus webview window: {}", e);
@@ -282,6 +324,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                     }
                 );
                 if opens_window {
+                    let _ = tray.app_handle().emit_to("main", "show-history", ());
                     show_main_window(tray.app_handle());
                 }
             });
