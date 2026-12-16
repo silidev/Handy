@@ -604,6 +604,9 @@ async finishAndSubmitRecording() : Promise<void> {
 async startRecordingFromFloatingButton() : Promise<void> {
     await TAURI_INVOKE("start_recording_from_floating_button");
 },
+async getFloatingButtonPosition() : Promise<[number, number] | null> {
+    return await TAURI_INVOKE("get_floating_button_position");
+},
 async moveFloatingButton(x: number, y: number) : Promise<void> {
     await TAURI_INVOKE("move_floating_button", { x, y });
 },

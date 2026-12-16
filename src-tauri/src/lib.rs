@@ -774,6 +774,7 @@ pub fn run(cli_args: CliArgs) {
             commands::finish_recording,
             commands::finish_and_submit_recording,
             commands::start_recording_from_floating_button,
+            commands::get_floating_button_position,
             commands::move_floating_button,
             commands::save_floating_button_position,
             commands::is_portable,

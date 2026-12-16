@@ -179,6 +179,13 @@ pub fn hide_floating_button(app_handle: &AppHandle) {
     }
 }
 
+/// Returns the floating trigger button's current physical `(x, y)` position.
+pub fn get_floating_button_position(app_handle: &AppHandle) -> Option<(i32, i32)> {
+    let window = app_handle.get_webview_window(FLOATING_BUTTON_LABEL)?;
+    let pos = window.outer_position().ok()?;
+    Some((pos.x, pos.y))
+}
+
 /// Moves the floating trigger button to physical coordinates `(x, y)` without stealing focus.
 pub fn move_floating_button(app_handle: &AppHandle, x: i32, y: i32) {
     let Some(window) = app_handle.get_webview_window(FLOATING_BUTTON_LABEL) else {

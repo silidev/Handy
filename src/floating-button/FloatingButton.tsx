@@ -1,5 +1,4 @@
 import React, { useRef } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
 import "./FloatingButton.css";
@@ -43,12 +42,12 @@ const FloatingButton: React.FC = () => {
     dragRef.current = state;
 
     try {
-      const pos = await getCurrentWindow().outerPosition();
-      if (dragRef.current === state) {
-        state.startWinX = pos.x;
-        state.startWinY = pos.y;
-        state.lastWinX = pos.x;
-        state.lastWinY = pos.y;
+      const pos = await commands.getFloatingButtonPosition();
+      if (pos && dragRef.current === state) {
+        state.startWinX = pos[0];
+        state.startWinY = pos[1];
+        state.lastWinX = pos[0];
+        state.lastWinY = pos[1];
         state.ready = true;
       }
     } catch {

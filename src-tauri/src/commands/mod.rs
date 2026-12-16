@@ -48,6 +48,12 @@ pub fn start_recording_from_floating_button(app: AppHandle) {
 
 #[tauri::command]
 #[specta::specta]
+pub fn get_floating_button_position(app: AppHandle) -> Option<(i32, i32)> {
+    crate::floating_button::get_floating_button_position(&app)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn move_floating_button(app: AppHandle, x: i32, y: i32) {
     crate::floating_button::move_floating_button(&app, x, y);
 }
