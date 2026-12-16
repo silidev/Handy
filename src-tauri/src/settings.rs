@@ -609,6 +609,12 @@ pub struct AppSettings {
     /// Saved physical Y position of the floating trigger button.
     #[serde(default)]
     pub floating_button_y: Option<i32>,
+    /// Opacity (0.15..=1.0) of the always-visible floating trigger button.
+    #[serde(default = "default_floating_button_opacity")]
+    pub floating_button_opacity: f32,
+    /// Diameter in logical px (32..=128) of the always-visible floating trigger button.
+    #[serde(default = "default_floating_button_size")]
+    pub floating_button_size: u32,
     #[serde(default = "default_remote_asr_profiles")]
     pub remote_asr_profiles: Vec<RemoteAsrProfile>,
     #[serde(default = "default_remote_asr_api_keys")]
@@ -678,6 +684,14 @@ fn default_overlay_style() -> OverlayStyle {
 
 fn default_overlay_opacity() -> f32 {
     0.5
+}
+
+fn default_floating_button_opacity() -> f32 {
+    0.78
+}
+
+fn default_floating_button_size() -> u32 {
+    84
 }
 
 fn default_vad_enabled() -> bool {
@@ -1172,6 +1186,8 @@ pub fn get_default_settings() -> AppSettings {
         send_partial_on_space: true,
         floating_button_x: None,
         floating_button_y: None,
+        floating_button_opacity: default_floating_button_opacity(),
+        floating_button_size: default_floating_button_size(),
         remote_asr_profiles: default_remote_asr_profiles(),
         remote_asr_api_keys: default_remote_asr_api_keys(),
     }

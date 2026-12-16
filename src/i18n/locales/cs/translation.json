@@ -696,6 +696,16 @@
           "traditionalTw": "Tradiční (Tchaj-wan)",
           "traditionalHk": "Tradiční (Hongkong)"
         }
+      },
+      "floatingButton": {
+        "opacity": {
+          "title": "Always-visible button: Opacity",
+          "description": "Controls how visible the always-visible recording button is."
+        },
+        "size": {
+          "title": "Always-visible button: Diameter",
+          "description": "Size (diameter in pixels) of the always-visible recording button."
+        }
       }
     },
     "postProcessing": {

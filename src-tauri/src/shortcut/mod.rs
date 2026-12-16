@@ -861,6 +861,26 @@ pub fn change_overlay_opacity_setting(app: AppHandle, opacity: f32) -> Result<()
 
 #[tauri::command]
 #[specta::specta]
+pub fn change_floating_button_opacity_setting(app: AppHandle, opacity: f32) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.floating_button_opacity = opacity.clamp(0.15, 1.0);
+    settings::write_settings(&app, settings);
+    crate::floating_button::apply_floating_button_appearance(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_floating_button_size_setting(app: AppHandle, size: u32) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.floating_button_size = size.clamp(32, 128);
+    settings::write_settings(&app, settings);
+    crate::floating_button::apply_floating_button_appearance(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn change_send_partial_on_space_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.send_partial_on_space = enabled;

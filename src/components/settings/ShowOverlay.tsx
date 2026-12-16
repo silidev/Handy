@@ -49,6 +49,9 @@ export const ShowOverlay: React.FC<ShowOverlayProps> = React.memo(
     const selectedPosition: OverlayPosition =
       getSetting("overlay_position") === "top" ? "top" : "bottom";
     const overlayOpacity = getSetting("overlay_opacity") ?? 0.5;
+    const floatingButtonOpacity =
+      getSetting("floating_button_opacity") ?? 0.78;
+    const floatingButtonSize = getSetting("floating_button_size") ?? 84;
 
     return (
       <>
@@ -103,6 +106,40 @@ export const ShowOverlay: React.FC<ShowOverlayProps> = React.memo(
             />
           </>
         )}
+
+        <Slider
+          value={floatingButtonOpacity}
+          onChange={(value: number) =>
+            updateSetting("floating_button_opacity", value)
+          }
+          min={0.15}
+          max={1}
+          step={0.05}
+          label={t("settings.advanced.floatingButton.opacity.title")}
+          description={t(
+            "settings.advanced.floatingButton.opacity.description",
+          )}
+          descriptionMode={descriptionMode}
+          grouped={grouped}
+          formatValue={(value) => `${Math.round(value * 100)}%`}
+          disabled={isUpdating("floating_button_opacity")}
+        />
+
+        <Slider
+          value={floatingButtonSize}
+          onChange={(value: number) =>
+            updateSetting("floating_button_size", value)
+          }
+          min={32}
+          max={128}
+          step={4}
+          label={t("settings.advanced.floatingButton.size.title")}
+          description={t("settings.advanced.floatingButton.size.description")}
+          descriptionMode={descriptionMode}
+          grouped={grouped}
+          formatValue={(value) => `${Math.round(value)} px`}
+          disabled={isUpdating("floating_button_size")}
+        />
       </>
     );
   },

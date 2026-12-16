@@ -696,6 +696,16 @@
           "traditionalTw": "Traditionell (Taiwan)",
           "traditionalHk": "Traditionell (Hongkong)"
         }
+      },
+      "floatingButton": {
+        "opacity": {
+          "title": "Immer sichtbarer Button: Deckkraft",
+          "description": "Legt fest, wie sichtbar der schwebende Aufnahme-Button ist."
+        },
+        "size": {
+          "title": "Immer sichtbarer Button: Durchmesser",
+          "description": "Größe (Durchmesser in Pixel) des schwebenden Aufnahme-Buttons."
+        }
       }
     },
     "postProcessing": {

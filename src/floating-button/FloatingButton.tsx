@@ -1,9 +1,17 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
 import "./FloatingButton.css";
 
 const DRAG_THRESHOLD_PX = 4;
+const DEFAULT_SIZE = 84;
+const DEFAULT_OPACITY = 0.78;
+
+interface FloatingButtonConfig {
+  size: number;
+  opacity: number;
+}
 
 interface DragState {
   pointerId: number;
@@ -21,6 +29,34 @@ const FloatingButton: React.FC = () => {
   const { t } = useTranslation();
   const dragRef = useRef<DragState | null>(null);
   const rafRef = useRef<number | null>(null);
+  const [size, setSize] = useState<number>(DEFAULT_SIZE);
+  const [opacity, setOpacity] = useState<number>(DEFAULT_OPACITY);
+
+  useEffect(() => {
+    commands
+      .getAppSettings()
+      .then((s) => {
+        if (typeof s.floating_button_size === "number") {
+          setSize(s.floating_button_size);
+        }
+        if (typeof s.floating_button_opacity === "number") {
+          setOpacity(s.floating_button_opacity);
+        }
+      })
+      .catch(() => {});
+
+    const unlistenPromise = listen<FloatingButtonConfig>(
+      "floating-button-config-changed",
+      (event) => {
+        setSize(event.payload.size);
+        setOpacity(event.payload.opacity);
+      },
+    );
+
+    return () => {
+      unlistenPromise.then((fn) => fn()).catch(() => {});
+    };
+  }, []);
 
   const handlePointerDown = async (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
@@ -110,11 +146,20 @@ const FloatingButton: React.FC = () => {
     }
   };
 
+  const iconSize = Math.round(size * 0.48);
+
   return (
     <div className="fb-stage">
       <button
         type="button"
         className="fb-btn"
+        style={
+          {
+            width: `${size}px`,
+            height: `${size}px`,
+            "--fb-opacity": opacity,
+          } as React.CSSProperties
+        }
         aria-label={t("floatingButton.startRecording")}
         title={t("floatingButton.startRecording")}
         onPointerDown={handlePointerDown}
@@ -122,7 +167,11 @@ const FloatingButton: React.FC = () => {
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          style={{ width: `${iconSize}px`, height: `${iconSize}px` }}
+        >
           <path
             d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"
             fill="currentColor"
@@ -130,7 +179,7 @@ const FloatingButton: React.FC = () => {
           <path
             d="M17 11a5 5 0 0 1-10 0M12 16v4M9 20h6"
             stroke="currentColor"
-            strokeWidth="1.8"
+            strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
             fill="none"

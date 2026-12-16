@@ -1,11 +1,22 @@
 use crate::settings;
 use log::{debug, warn};
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindowBuilder};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindowBuilder};
 
 const FLOATING_BUTTON_LABEL: &str = "floating_button";
-const FLOATING_BUTTON_SIZE: f64 = 52.0;
+const FLOATING_BUTTON_PADDING: f64 = 12.0;
 const DEFAULT_MARGIN_RIGHT: f64 = 24.0;
 const DEFAULT_MARGIN_BOTTOM: f64 = 72.0;
+
+#[derive(Clone, Serialize)]
+struct FloatingButtonConfigPayload {
+    size: u32,
+    opacity: f32,
+}
+
+fn floating_window_size(button_size: u32) -> f64 {
+    (button_size.clamp(32, 128) as f64) + FLOATING_BUTTON_PADDING
+}
 
 #[cfg(target_os = "windows")]
 fn configure_no_activate(window: &tauri::webview::WebviewWindow) {
@@ -78,26 +89,26 @@ fn is_position_on_any_monitor(app_handle: &AppHandle, x: i32, y: i32, size: i32)
     })
 }
 
-fn default_position(app_handle: &AppHandle) -> Option<(i32, i32)> {
+fn default_position(app_handle: &AppHandle, win_logical_size: f64) -> Option<(i32, i32)> {
     let monitor = app_handle.primary_monitor().ok().flatten()?;
     let scale = monitor.scale_factor();
     let pos = monitor.position();
     let size = monitor.size();
-    let win_px = (FLOATING_BUTTON_SIZE * scale).round() as i32;
+    let win_px = (win_logical_size * scale).round() as i32;
     let x = pos.x + size.width as i32 - win_px - (DEFAULT_MARGIN_RIGHT * scale).round() as i32;
     let y = pos.y + size.height as i32 - win_px - (DEFAULT_MARGIN_BOTTOM * scale).round() as i32;
     Some((x, y))
 }
 
-fn resolve_initial_position(app_handle: &AppHandle) -> Option<(i32, i32)> {
+fn resolve_initial_position(app_handle: &AppHandle, win_logical_size: f64) -> Option<(i32, i32)> {
     let s = settings::get_settings(app_handle);
     if let (Some(x), Some(y)) = (s.floating_button_x, s.floating_button_y) {
-        let approx_size = FLOATING_BUTTON_SIZE.round() as i32;
+        let approx_size = win_logical_size.round() as i32;
         if is_position_on_any_monitor(app_handle, x, y, approx_size) {
             return Some((x, y));
         }
     }
-    default_position(app_handle)
+    default_position(app_handle, win_logical_size)
 }
 
 /// Creates the semi-transparent always-on-top floating trigger button window.
@@ -109,6 +120,9 @@ pub fn create_floating_button(app_handle: &AppHandle) {
         return;
     }
 
+    let s = settings::get_settings(app_handle);
+    let win_size = floating_window_size(s.floating_button_size);
+
     let mut builder = WebviewWindowBuilder::new(
         app_handle,
         FLOATING_BUTTON_LABEL,
@@ -116,7 +130,7 @@ pub fn create_floating_button(app_handle: &AppHandle) {
     )
     .title("Handy Trigger")
     .resizable(false)
-    .inner_size(FLOATING_BUTTON_SIZE, FLOATING_BUTTON_SIZE)
+    .inner_size(win_size, win_size)
     .shadow(false)
     .maximizable(false)
     .minimizable(false)
@@ -139,11 +153,10 @@ pub fn create_floating_button(app_handle: &AppHandle) {
             #[cfg(target_os = "windows")]
             configure_no_activate(&window);
 
-            if let Some((x, y)) = resolve_initial_position(app_handle) {
+            if let Some((x, y)) = resolve_initial_position(app_handle, win_size) {
                 let _ = window.set_position(tauri::Position::Physical(PhysicalPosition::new(x, y)));
                 let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize::new(
-                    FLOATING_BUTTON_SIZE,
-                    FLOATING_BUTTON_SIZE,
+                    win_size, win_size,
                 )));
             }
 
@@ -224,6 +237,26 @@ pub fn save_floating_button_position(app_handle: &AppHandle, x: i32, y: i32) {
     s.floating_button_x = Some(x);
     s.floating_button_y = Some(y);
     settings::write_settings(app_handle, s);
+}
+
+/// Applies updated floating button size and opacity from settings live.
+pub fn apply_floating_button_appearance(app_handle: &AppHandle) {
+    let s = settings::get_settings(app_handle);
+    let size = s.floating_button_size.clamp(32, 128);
+    let opacity = s.floating_button_opacity.clamp(0.15, 1.0);
+    let win_size = floating_window_size(size);
+
+    if let Some(window) = app_handle.get_webview_window(FLOATING_BUTTON_LABEL) {
+        let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize::new(
+            win_size, win_size,
+        )));
+    }
+
+    let _ = app_handle.emit_to(
+        FLOATING_BUTTON_LABEL,
+        "floating-button-config-changed",
+        FloatingButtonConfigPayload { size, opacity },
+    );
 }
 
 #[allow(dead_code)]

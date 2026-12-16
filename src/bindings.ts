@@ -133,6 +133,22 @@ async changeOverlayOpacitySetting(opacity: number) : Promise<Result<null, string
     else return { status: "error", error: e  as any };
 }
 },
+async changeFloatingButtonOpacitySetting(opacity: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_floating_button_opacity_setting", { opacity }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeFloatingButtonSizeSetting(size: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_floating_button_size_setting", { size }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeSendPartialOnSpaceSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_send_partial_on_space_setting", { enabled }) };
@@ -1245,7 +1261,7 @@ language_detection_window_secs?: number;
  * not gated on this — that follows model capability. Migrated from the old
  * `overlay_position` (position `none` → style `None`).
  */
-overlay_style?: OverlayStyle; overlay_opacity?: number; send_partial_on_space?: boolean; remote_asr_profiles?: RemoteAsrProfile[]; remote_asr_api_keys?: Partial<{ [key in string]: string }> }
+overlay_style?: OverlayStyle; overlay_opacity?: number; send_partial_on_space?: boolean; floating_button_x?: number | null; floating_button_y?: number | null; floating_button_opacity?: number; floating_button_size?: number; remote_asr_profiles?: RemoteAsrProfile[]; remote_asr_api_keys?: Partial<{ [key in string]: string }> }
 export type RemoteAsrApiFormat = "azure_speech" | "open_ai_whisper" | "gemini"
 export type RemoteAsrProfile = { id: string; label: string; api_format?: RemoteAsrApiFormat; base_url: string; model: string; api_version?: string | null; enabled?: boolean }
 export type AudioDevice = { index: string; name: string; is_default: boolean }

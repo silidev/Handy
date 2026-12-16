@@ -189,6 +189,10 @@ const settingUpdaters: {
   overlay_style: (value) => commands.changeOverlayStyleSetting(value as string),
   overlay_opacity: (value) =>
     commands.changeOverlayOpacitySetting(value as number),
+  floating_button_opacity: (value) =>
+    commands.changeFloatingButtonOpacitySetting(value as number),
+  floating_button_size: (value) =>
+    commands.changeFloatingButtonSizeSetting(value as number),
   send_partial_on_space: (value) =>
     commands.changeSendPartialOnSpaceSetting(value as boolean),
   vad_enabled: (value) => commands.changeVadEnabledSetting(value as boolean),
