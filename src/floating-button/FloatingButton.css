@@ -12,7 +12,7 @@
   border-radius: 50%;
   border: 1.5px solid var(--color-line);
   background: color-mix(in srgb, var(--color-background) 92%, transparent);
-  color: var(--color-logo-primary);
+  color: #2ca8d2;
   opacity: var(--fb-opacity, 0.78);
   display: flex;
   align-items: center;
