@@ -51,6 +51,37 @@ fn configure_no_activate(window: &tauri::webview::WebviewWindow) {
 }
 
 #[cfg(target_os = "windows")]
+fn update_window_region(window: &tauri::webview::WebviewWindow, button_size: u32) {
+    use windows::Win32::Graphics::Gdi::{
+        CreateEllipticRgn, DeleteObject, SetWindowRgn, HGDIOBJ,
+    };
+
+    let clamped = button_size.clamp(32, 128) as f64;
+    let win = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        let Ok(hwnd) = win.hwnd() else { return };
+        let Ok(inner) = win.inner_size() else { return };
+        let scale = win.scale_factor().unwrap_or(1.0);
+        let btn_px = (clamped * scale).round() as i32;
+        let pad_x = ((inner.width as i32) - btn_px).max(0) / 2;
+        let pad_y = ((inner.height as i32) - btn_px).max(0) / 2;
+        // +1px on right/bottom so the 1.5px CSS border isn't clipped by GDI bounds.
+        let right = (pad_x + btn_px + 1).min(inner.width as i32);
+        let bottom = (pad_y + btn_px + 1).min(inner.height as i32);
+
+        unsafe {
+            let hrgn = CreateEllipticRgn(pad_x, pad_y, right, bottom);
+            if !hrgn.is_invalid() {
+                // SetWindowRgn takes ownership of hrgn on success (non-zero return).
+                if SetWindowRgn(hwnd, Some(hrgn), true) == 0 {
+                    let _ = DeleteObject(HGDIOBJ(hrgn.0));
+                }
+            }
+        }
+    });
+}
+
+#[cfg(target_os = "windows")]
 fn show_topmost_no_activate(window: &tauri::webview::WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{
         SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
@@ -160,6 +191,23 @@ pub fn create_floating_button(app_handle: &AppHandle) {
                 )));
             }
 
+            #[cfg(target_os = "windows")]
+            {
+                update_window_region(&window, s.floating_button_size);
+                let app_for_event = app_handle.clone();
+                let win_for_event = window.clone();
+                window.on_window_event(move |event| {
+                    if matches!(
+                        event,
+                        tauri::WindowEvent::ScaleFactorChanged { .. }
+                            | tauri::WindowEvent::Resized(_)
+                    ) {
+                        let size = settings::get_settings(&app_for_event).floating_button_size;
+                        update_window_region(&win_for_event, size);
+                    }
+                });
+            }
+
             if !crate::overlay::is_session_showing() {
                 show_floating_button(app_handle);
             }
@@ -250,6 +298,8 @@ pub fn apply_floating_button_appearance(app_handle: &AppHandle) {
         let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize::new(
             win_size, win_size,
         )));
+        #[cfg(target_os = "windows")]
+        update_window_region(&window, size);
     }
 
     let _ = app_handle.emit_to(
