@@ -9,21 +9,27 @@
 
 ## Differences from Upstream Handy
 
+### Major Features
 - **Remote ASR API Models** (**Models → Remote API Models**)
   - Optional cloud transcription providers alongside Handy's local models: Microsoft Azure Speech (`MAI-Transcribe-2.5` / `MAI-Transcribe-2`), OpenAI-compatible (`/audio/transcriptions`), and Google Gemini (`generateContent`).
 - **Mid-Recording Partial Send**
   - Transcribe and paste speech so far in multiple segments without stopping the recording.
   - **Combined History Entry:** All partial segments and the final segment of a recording session are combined into a single history entry and audio file instead of creating separate entries per partial send.
   - **Graceful Cancel:** Pressing `Escape` or clicking the Cancel button while a partial transcription is still running stops recording immediately, finishes and pastes any in-flight partial transcriptions, and then cancels (overlay stays visible until done).
+- **Configurable Silence Threshold (Noise Gate) with Live Mic Meter**
+  - RMS dBFS silence gate under **General → Sound** with an overlaid live microphone level meter, cutting silence before VAD/remote server requests and discarding post-`Space` hangover tails without new speech.
+- **Always-Visible Floating Record Button**
+  - Semi-transparent, draggable always-on-top trigger button with configurable opacity and size that starts recording without stealing focus and hides while the recording overlay is active.
 - **Shortcuts & Recording Controls**
   - **Toggle-Only Recording Shortcut:** The transcribe shortcut starts recording and finishes/transcribes it on the next press (Shortcut Behavior selector is hidden; `Escape` or the overlay cancels).
   - **Finish and Submit (`Super+Shift+Y`):** Finishes transcription, pastes it, presses `Enter`, and stops recording.
   - **Send Partial on Space:** Optional setting to trigger partial send with `Space` while recording (`Shift+Space` types a literal space).
-- **Recording Overlay**
-  - Double-height overlay with configurable backdrop opacity (default `50%`), draggable from anywhere on the overlay surface.
-  - Dedicated **Send Partial** and **Cancel** buttons; right-clicking cancels recording (no click-to-transcribe on the backdrop).
-- **Updater & Packaging**
-  - Upstream auto-updater checks are disabled; fork builds are unsigned (`0.10.3-<N>`).
+
+### Tiny Changes
+- **Recording Overlay:** Double-height overlay with configurable backdrop opacity (default `50%`), draggable from anywhere on the overlay surface; dedicated **Send Partial**, **Finish & Submit (Enter)**, and **Cancel** buttons; right-clicking cancels recording (no click-to-transcribe on the backdrop).
+- **Updater & Packaging:** Upstream auto-updater checks are disabled; fork builds are unsigned (`0.10.3-<N>`).
+- **Tray Click Opens History First:** Clicking the tray icon opens the main window directly on the **History** tab, horizontally centered at full work-area height.
+- **Escape Closes History Window:** Pressing `Escape` while on the **History** tab closes/hides the Handy window.
 
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/WVBeWsNXK4)
 
