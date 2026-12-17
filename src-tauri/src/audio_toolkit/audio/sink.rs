@@ -1,4 +1,7 @@
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    mpsc, Arc, Mutex,
+};
 
 use handy_recorder::{AudioChunk, Sink};
 
@@ -155,6 +158,7 @@ pub struct CaptureSink {
     gate_hangover_frames: usize,
     gate_hangover_counter: usize,
     zero_frame: Vec<f32>,
+    paused: Arc<AtomicBool>,
     /// Signalled on the first chunk: the device is delivering audio. Silence
     /// counts; readiness is not speech.
     ready: Option<mpsc::Sender<()>>,
@@ -199,6 +203,7 @@ impl CaptureSink {
             gate_hangover_frames: frames_for_duration_ms(NOISE_GATE_HANGOVER_MS, frame_samples),
             gate_hangover_counter: 0,
             zero_frame: vec![0.0; frame_samples],
+            paused: Arc::new(AtomicBool::new(false)),
             ready: Some(ready),
             samples: SampleBuffer::new(),
             heard_sound: false,
@@ -214,6 +219,12 @@ impl CaptureSink {
     /// Configures an optional callback receiving each frame's RMS level in dBFS.
     pub fn with_mic_level(mut self, on_mic_level: MicLevelCallback) -> Self {
         self.on_mic_level = Some(on_mic_level);
+        self
+    }
+
+    /// Shares an external pause flag so capture can be paused/resumed mid-recording.
+    pub fn with_paused(mut self, paused: Arc<AtomicBool>) -> Self {
+        self.paused = paused;
         self
     }
 
@@ -275,6 +286,13 @@ impl Sink for CaptureSink {
         }
         if !self.heard_sound && !chunk.is_digital_silence() {
             self.heard_sound = true;
+        }
+
+        if self.paused.load(Ordering::Acquire) {
+            if self.policy != VadPolicy::Disabled {
+                let _ = self.vad.detector.push_frame(&self.zero_frame);
+            }
+            return;
         }
 
         // Mono by construction: the recorder mixes down or picks one channel.

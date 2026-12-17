@@ -84,6 +84,7 @@ const RecordingOverlay: React.FC = () => {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [noticeWidth, setNoticeWidth] = useState<number>();
   const [pendingPartials, setPendingPartials] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
   const noticeProbeRef = useRef<HTMLSpanElement>(null);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
@@ -112,6 +113,7 @@ const RecordingOverlay: React.FC = () => {
         if (overlayState === "recording" || overlayState === "streaming") {
           setCaptureReady(false);
           setPendingPartials(0);
+          setIsPaused(false);
           smoothedLevelsRef.current = Array(16).fill(0);
           setLevels(Array(WAVE_BARS).fill(0));
           setStreamText({ committed: "", tentative: "" });
@@ -149,6 +151,7 @@ const RecordingOverlay: React.FC = () => {
         setIsVisible(false);
         setCaptureReady(false);
         setPendingPartials(0);
+        setIsPaused(false);
         // A notice keeps rendering while it fades. Dropping the transcript here
         // stops a later notice from showing an old session's text.
         clearTimeout(fadeTimerRef.current);
@@ -160,7 +163,12 @@ const RecordingOverlay: React.FC = () => {
 
       const unlistenReady = await listen("recording-ready", () => {
         setElapsed(0);
+        setIsPaused(false);
         setCaptureReady(true);
+      });
+
+      const unlistenPaused = await listen<boolean>("recording-paused", (event) => {
+        setIsPaused(Boolean(event.payload));
       });
 
       const unlistenLevel = await listen<number[]>("mic-level", (event) => {
@@ -223,6 +231,7 @@ const RecordingOverlay: React.FC = () => {
         unlistenShow();
         unlistenHide();
         unlistenReady();
+        unlistenPaused();
         unlistenLevel();
         unlistenStream();
         unlistenPhase();
@@ -238,10 +247,10 @@ const RecordingOverlay: React.FC = () => {
 
   // Elapsed capture timer starts only once microphone samples are flowing.
   useEffect(() => {
-    if (state !== "streaming" || !isVisible || !captureReady) return;
+    if (state !== "streaming" || !isVisible || !captureReady || isPaused) return;
     const id = setInterval(() => setElapsed((e) => e + 1), 1000);
     return () => clearInterval(id);
-  }, [state, isVisible, captureReady]);
+  }, [state, isVisible, captureReady, isPaused]);
 
   // Stick to the bottom as text streams in — but only while pinned, so a user who
   // has scrolled up to read history isn't yanked back down by the next chunk.
@@ -387,9 +396,17 @@ const RecordingOverlay: React.FC = () => {
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase">
       <div className="sbase-l">
-        <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
+        <span
+          className={`sdot ${
+            isPaused ? "paused" : captureReady ? "ready" : "arming"
+          }`}
+        />
       </div>
-      {waveform}
+      {isPaused ? (
+        <span className="spaused-label">{t("overlay.paused")}</span>
+      ) : (
+        waveform
+      )}
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && sendBtn}

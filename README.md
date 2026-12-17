@@ -23,7 +23,7 @@
 - **Shortcuts & Recording Controls**
   - **Toggle-Only Recording Shortcut:** The transcribe shortcut starts recording and finishes/transcribes it on the next press (Shortcut Behavior selector is hidden; `Escape` or the overlay cancels).
   - **Finish and Submit (`Super+Shift+Y`):** Finishes transcription, pastes it, presses `Enter`, and stops recording.
-  - **Send Partial on Space:** Optional setting to trigger partial send with `Space` while recording (`Shift+Space` types a literal space).
+  - **Send Partial on Space:** Optional setting to trigger partial send with `Space` while recording (`Shift+Space` types a literal space) and pause capture until `Space` is pressed again (shown in the overlay).
 
 ### Tiny Changes
 - **Recording Overlay:** Double-height overlay with configurable backdrop opacity (default `50%`), draggable from anywhere on the overlay surface; dedicated **Send Partial**, **Finish & Submit (Enter)**, and **Cancel** buttons; right-clicking cancels recording (no click-to-transcribe on the backdrop).

@@ -358,6 +358,19 @@
   opacity: 0.45;
   animation: none;
 }
+.sdot.paused {
+  background: #f59e0b;
+  opacity: 1;
+  animation: none;
+}
+.spaused-label {
+  justify-self: center;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #f59e0b;
+  white-space: nowrap;
+}
 @keyframes sdot-pulse {
   0% {
     box-shadow: 0 0 0 0 var(--s-accent-soft);

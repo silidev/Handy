@@ -622,6 +622,8 @@ pub struct AudioRecordingManager {
     /// Set to true when at least one partial segment was flushed during the
     /// current recording, so an empty tail on stop does not raise MicrophoneSilent.
     had_partial_send: Arc<AtomicBool>,
+    /// True while mid-recording capture is paused (e.g. via Space partial send).
+    paused: Arc<AtomicBool>,
     /// Lightweight capture stream for the Settings live mic level meter (idle only).
     mic_monitor: Arc<Mutex<Option<Recorder<MonitorSink>>>>,
 }
@@ -668,6 +670,7 @@ impl AudioRecordingManager {
             last_input_silent: Arc::new(AtomicBool::new(false)),
             active_samples: Arc::new(Mutex::new(None)),
             had_partial_send: Arc::new(AtomicBool::new(false)),
+            paused: Arc::new(AtomicBool::new(false)),
             mic_monitor: Arc::new(Mutex::new(None)),
         };
 
@@ -1207,7 +1210,8 @@ impl AudioRecordingManager {
                 ready_tx,
             )
             .with_noise_gate(noise_gate_db)
-            .with_mic_level(mic_level_cb);
+            .with_mic_level(mic_level_cb)
+            .with_paused(Arc::clone(&self.paused));
             let sample_buffer = sink.sample_buffer();
 
             let recorder = self.recorder.lock().unwrap();
@@ -1220,6 +1224,7 @@ impl AudioRecordingManager {
                     let generation = self.capture_generation.fetch_add(1, Ordering::AcqRel) + 1;
                     *self.active_samples.lock().unwrap() = Some(sample_buffer);
                     self.had_partial_send.store(false, Ordering::Release);
+                    self.set_paused(false);
                     *self.is_recording.lock().unwrap() = true;
                     self.set_state(
                         &mut state,
@@ -1385,6 +1390,15 @@ impl AudioRecordingManager {
 
     pub fn had_partial_send(&self) -> bool {
         self.had_partial_send.load(Ordering::Acquire)
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.paused.load(Ordering::Acquire)
+    }
+
+    pub fn set_paused(&self, paused: bool) {
+        self.paused.store(paused, Ordering::Release);
+        let _ = self.app_handle.emit("recording-paused", paused);
     }
 
     /// Starts a lightweight microphone capture stream (when idle) that emits

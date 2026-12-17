@@ -1070,7 +1070,8 @@
     "processing": "Verarbeite...",
     "loadingModel": "Modell wird geladen...",
     "sendPartial": "Bisheriges senden (Aufnahme läuft weiter)",
-    "finishAndSubmit": "Beenden, einfügen & Enter senden"
+    "finishAndSubmit": "Beenden, einfügen & Enter senden",
+    "paused": "Pausiert (Leertaste = weiter)"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} blockiert möglicherweise 1 Tastenkürzel",

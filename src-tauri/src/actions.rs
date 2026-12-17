@@ -1176,8 +1176,21 @@ impl ShortcutAction for CancelAction {
 struct SendPartialAction;
 
 impl ShortcutAction for SendPartialAction {
-    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
-        crate::partial_send::trigger_partial_send(app);
+    fn start(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+        let rm = app.state::<Arc<AudioRecordingManager>>();
+        if !rm.is_recording() {
+            return;
+        }
+        if binding_id == "send_partial_space" {
+            if rm.is_paused() {
+                rm.set_paused(false);
+            } else {
+                crate::partial_send::trigger_partial_send(app);
+                rm.set_paused(true);
+            }
+        } else {
+            crate::partial_send::trigger_partial_send(app);
+        }
     }
 
     fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
