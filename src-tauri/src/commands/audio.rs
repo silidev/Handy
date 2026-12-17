@@ -407,3 +407,22 @@ pub async fn change_airpods_mode_setting(app: AppHandle, enabled: bool) -> Resul
     write_settings(&app, settings);
     Ok(())
 }
+
+#[tauri::command]
+#[specta::specta]
+pub async fn start_mic_level_monitor(app: AppHandle) -> Result<(), String> {
+    let manager = app.state::<Arc<AudioRecordingManager>>().inner().clone();
+    tokio::task::spawn_blocking(move || manager.start_mic_level_monitor())
+        .await
+        .map_err(|e| format!("audio task join failed: {e}"))?
+        .map_err(|e| format!("Failed to start mic level monitor: {e}"))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn stop_mic_level_monitor(app: AppHandle) -> Result<(), String> {
+    let manager = app.state::<Arc<AudioRecordingManager>>().inner().clone();
+    tokio::task::spawn_blocking(move || manager.stop_mic_level_monitor())
+        .await
+        .map_err(|e| format!("audio task join failed: {e}"))
+}

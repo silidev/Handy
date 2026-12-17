@@ -1527,6 +1527,18 @@ pub fn change_vad_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), S
 
 #[tauri::command]
 #[specta::specta]
+pub fn change_noise_gate_threshold_db_setting(
+    app: AppHandle,
+    threshold_db: Option<f32>,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.noise_gate_threshold_db = threshold_db.map(|db| db.clamp(-60.0, -10.0));
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn change_long_form_chunking_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.long_form_chunking = enabled;

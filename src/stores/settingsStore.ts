@@ -196,6 +196,8 @@ const settingUpdaters: {
   send_partial_on_space: (value) =>
     commands.changeSendPartialOnSpaceSetting(value as boolean),
   vad_enabled: (value) => commands.changeVadEnabledSetting(value as boolean),
+  noise_gate_threshold_db: (value) =>
+    commands.changeNoiseGateThresholdDbSetting((value as number | null) ?? null),
   long_form_chunking: (value) =>
     commands.changeLongFormChunkingSetting(value as boolean),
   vad_backend: async (value) => {

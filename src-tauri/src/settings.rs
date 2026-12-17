@@ -578,6 +578,9 @@ pub struct AppSettings {
     pub extra_recording_buffer_ms: u64,
     #[serde(default = "default_vad_enabled")]
     pub vad_enabled: bool,
+    /// Optional RMS dBFS noise gate threshold (`-60.0..=-10.0`). `None` = off.
+    #[serde(default)]
+    pub noise_gate_threshold_db: Option<f32>,
     /// Experimental detector implementation. Silero remains the stable default.
     #[serde(default)]
     pub vad_backend: VadBackend,
@@ -1177,6 +1180,7 @@ pub fn get_default_settings() -> AppSettings {
         transcribe_gpu_device: default_transcribe_gpu_device(),
         extra_recording_buffer_ms: 0,
         vad_enabled: default_vad_enabled(),
+        noise_gate_threshold_db: None,
         vad_backend: VadBackend::default(),
         long_form_chunking: default_long_form_chunking(),
         language_detection: LanguageDetectionMode::default(),

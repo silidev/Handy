@@ -34,6 +34,12 @@ pub trait VoiceActivityDetector: Send + Sync {
     /// Primary streaming API: feed one backend-sized frame, get a keep/drop decision.
     fn push_frame<'a>(&'a mut self, frame: &'a [f32]) -> Result<VadFrame<'a>>;
 
+    /// Returns true if the most recently pushed frame was classified as voiced
+    /// (as opposed to hangover/silence).
+    fn is_last_frame_voiced(&self) -> bool {
+        true
+    }
+
     /// Required number of mono 16 kHz samples per prediction.
     fn frame_samples(&self) -> usize;
 

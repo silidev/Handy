@@ -189,3 +189,19 @@ fn drain_splits_samples_mid_recording_while_capture_continues() {
     h.sink.process_chunk(chunk(&[5.0, 6.0, 7.0, 8.0], FRAME));
     assert_eq!(h.sink.finish().samples, vec![5.0, 6.0, 7.0, 8.0]);
 }
+
+#[test]
+fn noise_gate_drops_quiet_frames_and_passes_loud_frames() {
+    let mut h = harness(VadPolicy::Disabled);
+    h.sink = h.sink.with_noise_gate(Some(-30.0));
+
+    // -60 dB (0.001) is below -30 dB gate -> dropped
+    h.sink.process_chunk(chunk(&[0.001; FRAME], FRAME));
+    assert!(h.fed.lock().unwrap().is_empty());
+
+    // -6 dB (~0.5) is above -30 dB gate -> passed
+    h.sink.process_chunk(chunk(&[0.5; FRAME], FRAME));
+    let captured = h.sink.finish();
+    assert_eq!(captured.samples, vec![0.5; FRAME]);
+    assert!(captured.has_voiced);
+}

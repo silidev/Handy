@@ -5,7 +5,7 @@ use handy_recorder::{AudioChunk, Sink};
 use crate::audio_toolkit::{
     audio::AudioVisualiser,
     constants,
-    vad::{VadFrame, VoiceActivityDetector},
+    vad::{frames_for_duration_ms, VadFrame, VoiceActivityDetector},
 };
 
 /// How 16 kHz mono frames should be filtered for one recording session.
@@ -63,14 +63,33 @@ impl CaptureVad {
 
 /// Receives spectrum levels for the recording overlay.
 pub type LevelCallback = Arc<dyn Fn(Vec<f32>) + Send + Sync + 'static>;
+/// Receives RMS level in dBFS (-120.0..=0.0) for the live microphone meter.
+pub type MicLevelCallback = Arc<dyn Fn(f32) + Send + Sync + 'static>;
 /// Receives each 16 kHz mono frame that passes the recording's VAD policy, in
 /// order. Used to feed live streaming transcription as audio arrives.
 pub type AudioFrameCallback = Arc<dyn Fn(&[f32]) + Send + Sync + 'static>;
+
+/// Computes the RMS level of a 16 kHz mono frame in dBFS (`-120.0..=0.0`).
+pub fn frame_rms_db(samples: &[f32]) -> f32 {
+    if samples.is_empty() {
+        return -120.0;
+    }
+    let sum_sq: f32 = samples.iter().map(|&s| s * s).sum();
+    let rms = (sum_sq / samples.len() as f32).sqrt();
+    if rms > 1e-6 {
+        (20.0 * rms.log10()).clamp(-120.0, 0.0)
+    } else {
+        -120.0
+    }
+}
 
 /// What a finished recording hands back.
 pub struct CapturedAudio {
     /// 16 kHz mono samples that passed the VAD policy.
     pub samples: Vec<f32>,
+    /// True if at least one emitted frame was actually voiced (not solely VAD
+    /// hangover). Always true when `VadPolicy::Disabled` emitted samples.
+    pub has_voiced: bool,
     /// Every sample received (pre-VAD) was exactly zero, e.g. a muted mic.
     /// False when no audio arrived at all.
     pub input_silent: bool,
@@ -78,29 +97,45 @@ pub struct CapturedAudio {
     pub vad: CaptureVad,
 }
 
+#[derive(Default)]
+struct SampleBufferInner {
+    samples: Vec<f32>,
+    has_voiced: bool,
+}
+
 /// Thread-safe, drainable sample buffer shared between [`CaptureSink`] and the
 /// audio manager so mid-recording partial sends can take accumulated audio
 /// without stopping the microphone stream.
 #[derive(Clone, Default)]
-pub struct SampleBuffer(Arc<Mutex<Vec<f32>>>);
+pub struct SampleBuffer(Arc<Mutex<SampleBufferInner>>);
 
 impl SampleBuffer {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn push(&self, frame: &[f32]) {
-        self.0
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .extend_from_slice(frame);
+    pub fn push(&self, frame: &[f32], is_voiced: bool) {
+        let mut guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        guard.samples.extend_from_slice(frame);
+        if is_voiced {
+            guard.has_voiced = true;
+        }
     }
 
     pub fn drain(&self) -> Vec<f32> {
+        self.drain_with_voiced().0
+    }
+
+    pub fn drain_with_voiced(&self) -> (Vec<f32>, bool) {
         let mut guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        std::mem::take(&mut *guard)
+        let samples = std::mem::take(&mut guard.samples);
+        let has_voiced = std::mem::take(&mut guard.has_voiced);
+        (samples, has_voiced)
     }
 }
+
+/// Hangover tail (ms) for the amplitude noise gate so word endings aren't clipped.
+const NOISE_GATE_HANGOVER_MS: u64 = 150;
 
 /// One recording's consumer of 16 kHz mono audio from handy-recorder. Runs on
 /// the recorder's delivery thread, never the real-time audio thread, so it
@@ -111,6 +146,11 @@ pub struct CaptureSink {
     visualizer: AudioVisualiser,
     on_levels: LevelCallback,
     on_audio: AudioFrameCallback,
+    on_mic_level: Option<MicLevelCallback>,
+    noise_gate_threshold_db: Option<f32>,
+    gate_hangover_frames: usize,
+    gate_hangover_counter: usize,
+    zero_frame: Vec<f32>,
     /// Signalled on the first chunk: the device is delivering audio. Silence
     /// counts; readiness is not speech.
     ready: Option<mpsc::Sender<()>>,
@@ -137,6 +177,7 @@ impl CaptureSink {
             vad.detector.set_hangover_frames(hangover);
             vad.detector.reset();
         }
+        let frame_samples = vad.frame_samples();
         Self {
             vad,
             policy,
@@ -149,10 +190,27 @@ impl CaptureSink {
             ),
             on_levels,
             on_audio,
+            on_mic_level: None,
+            noise_gate_threshold_db: None,
+            gate_hangover_frames: frames_for_duration_ms(NOISE_GATE_HANGOVER_MS, frame_samples),
+            gate_hangover_counter: 0,
+            zero_frame: vec![0.0; frame_samples],
             ready: Some(ready),
             samples: SampleBuffer::new(),
             heard_sound: false,
         }
+    }
+
+    /// Configures an optional RMS dBFS noise gate evaluated before VAD/emission.
+    pub fn with_noise_gate(mut self, threshold_db: Option<f32>) -> Self {
+        self.noise_gate_threshold_db = threshold_db;
+        self
+    }
+
+    /// Configures an optional callback receiving each frame's RMS level in dBFS.
+    pub fn with_mic_level(mut self, on_mic_level: MicLevelCallback) -> Self {
+        self.on_mic_level = Some(on_mic_level);
+        self
     }
 
     /// Returns a clone of the shared drainable sample buffer for mid-recording
@@ -185,16 +243,23 @@ impl CaptureSink {
                 );
             }
         }
+        let (samples, has_voiced) = self.samples.drain_with_voiced();
         CapturedAudio {
-            samples: self.samples.drain(),
+            samples,
+            has_voiced,
             // `ready` is spent on the first chunk, so `None` means audio came.
             input_silent: self.ready.is_none() && !self.heard_sound,
             vad: self.vad,
         }
     }
 
-    fn emit(samples: &SampleBuffer, on_audio: &AudioFrameCallback, frame: &[f32]) {
-        samples.push(frame);
+    fn emit(
+        samples: &SampleBuffer,
+        on_audio: &AudioFrameCallback,
+        frame: &[f32],
+        is_voiced: bool,
+    ) {
+        samples.push(frame, is_voiced);
         on_audio(frame);
     }
 }
@@ -214,8 +279,35 @@ impl Sink for CaptureSink {
             (self.on_levels)(levels);
         }
 
+        let rms_db = frame_rms_db(real);
+        if let Some(cb) = &self.on_mic_level {
+            cb(rms_db);
+        }
+
+        let gate_open = match self.noise_gate_threshold_db {
+            Some(thresh) => {
+                if rms_db >= thresh {
+                    self.gate_hangover_counter = self.gate_hangover_frames;
+                    true
+                } else if self.gate_hangover_counter > 0 {
+                    self.gate_hangover_counter -= 1;
+                    true
+                } else {
+                    false
+                }
+            }
+            None => true,
+        };
+
+        if !gate_open {
+            if self.policy != VadPolicy::Disabled {
+                let _ = self.vad.detector.push_frame(&self.zero_frame);
+            }
+            return;
+        }
+
         if self.policy == VadPolicy::Disabled {
-            Self::emit(&self.samples, &self.on_audio, real);
+            Self::emit(&self.samples, &self.on_audio, real, true);
             return;
         }
 
@@ -227,7 +319,10 @@ impl Sink for CaptureSink {
             .push_frame(chunk.samples)
             .unwrap_or(VadFrame::Speech(chunk.samples))
         {
-            VadFrame::Speech(frame) => Self::emit(&self.samples, &self.on_audio, frame),
+            VadFrame::Speech(frame) => {
+                let is_voiced = self.vad.detector.is_last_frame_voiced();
+                Self::emit(&self.samples, &self.on_audio, frame, is_voiced);
+            }
             VadFrame::Noise => {}
         }
     }

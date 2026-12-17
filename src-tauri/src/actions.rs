@@ -820,6 +820,14 @@ impl ShortcutAction for TranscribeAction {
                     crate::partial_send::wait_for_pending_partials().await;
                     let silent = input_silent && !rm.had_partial_send();
                     finish_without_text(&ah, silent, 0, stop_time);
+                    if force_auto_submit {
+                        if let Some(target) = target_window {
+                            utils::restore_foreground_window(target);
+                        }
+                        if let Err(err) = crate::clipboard::send_enter_key(&ah) {
+                            error!("Failed to send Enter after empty finish_and_submit: {}", err);
+                        }
+                    }
                 } else {
                     // Save WAV concurrently with transcription (unless partials already own the session WAV)
                     let sample_count = samples.len();
