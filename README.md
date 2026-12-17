@@ -29,7 +29,6 @@
 - **Recording Overlay:** Double-height overlay with configurable backdrop opacity (default `50%`), draggable from anywhere on the overlay surface; dedicated **Send Partial**, **Finish & Submit (Enter)**, and **Cancel** buttons; right-clicking cancels recording (no click-to-transcribe on the backdrop).
 - **Updater & Packaging:** Upstream auto-updater checks are disabled; fork builds are unsigned (`0.10.3-<N>`).
 - **Tray Click Opens History First:** Clicking the tray icon opens the main window directly on the **History** tab, horizontally centered at full work-area height.
-- **Escape Closes Handy Window:** Pressing `Escape` outside active inputs closes/hides the Handy main window.
 
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/WVBeWsNXK4)
 
