@@ -623,7 +623,7 @@ pub struct AudioRecordingManager {
     /// current recording, so an empty tail on stop does not raise MicrophoneSilent.
     had_partial_send: Arc<AtomicBool>,
     /// Lightweight capture stream for the Settings live mic level meter (idle only).
-    mic_monitor: Arc<Mutex<Option<Recorder>>>,
+    mic_monitor: Arc<Mutex<Option<Recorder<MonitorSink>>>>,
 }
 
 impl AudioRecordingManager {
@@ -1586,7 +1586,7 @@ impl handy_recorder::Sink for MonitorSink {
         if self.last_emit.elapsed() >= Duration::from_millis(50) {
             self.last_emit = Instant::now();
             let real = &chunk.samples[..chunk.valid_frames];
-            let db = crate::audio_toolkit::frame_rms_db(real);
+            let db = crate::audio_toolkit::audio::frame_rms_db(real);
             let _ = self.app_handle.emit("mic-level", db);
         }
     }

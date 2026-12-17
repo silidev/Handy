@@ -122,6 +122,10 @@ impl SampleBuffer {
         }
     }
 
+    pub fn mark_voiced(&self) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).has_voiced = true;
+    }
+
     pub fn drain(&self) -> Vec<f32> {
         self.drain_with_voiced().0
     }
@@ -320,8 +324,10 @@ impl Sink for CaptureSink {
             .unwrap_or(VadFrame::Speech(chunk.samples))
         {
             VadFrame::Speech(frame) => {
-                let is_voiced = self.vad.detector.is_last_frame_voiced();
-                Self::emit(&self.samples, &self.on_audio, frame, is_voiced);
+                Self::emit(&self.samples, &self.on_audio, frame, false);
+                if self.vad.detector.is_last_frame_voiced() {
+                    self.samples.mark_voiced();
+                }
             }
             VadFrame::Noise => {}
         }
