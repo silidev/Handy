@@ -63,10 +63,7 @@ pub fn init_shortcuts(app: &AppHandle) {
 /// Bindings that are only active while a recording is in progress and are
 /// registered/unregistered dynamically with the recording lifecycle.
 pub(crate) fn is_recording_only_binding(id: &str) -> bool {
-    matches!(
-        id,
-        "cancel" | "send_partial" | "send_partial_space" | "send_normal_space" | "finish_and_submit"
-    )
+    matches!(id, "cancel" | "send_partial" | "finish_and_submit")
 }
 
 /// Whether the recording lifecycle currently wants the dynamic recording-only
@@ -78,10 +75,6 @@ static CANCEL_REQUESTED: AtomicBool = AtomicBool::new(false);
 /// backend. Each lock also serializes reconciliation passes.
 #[cfg(not(target_os = "linux"))]
 static CANCEL_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
-#[cfg(not(target_os = "linux"))]
-static SEND_PARTIAL_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
-#[cfg(not(target_os = "linux"))]
-static SEND_NORMAL_SPACE_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
 #[cfg(not(target_os = "linux"))]
 static FINISH_AND_SUBMIT_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
 
@@ -163,35 +156,6 @@ fn reconcile_cancel_shortcut(app: &AppHandle) {
             settings.bindings.get("cancel").cloned(),
             requested,
             &CANCEL_REGISTERED,
-        );
-        let space_requested = requested && settings.send_partial_on_space;
-        let space_binding = ShortcutBinding {
-            id: "send_partial_space".to_string(),
-            name: "Send Partial (Space)".to_string(),
-            description: "Triggers partial send on Space while recording.".to_string(),
-            default_binding: "space".to_string(),
-            current_binding: "space".to_string(),
-        };
-        reconcile_dynamic_binding_with(
-            app,
-            "send_partial_space",
-            Some(space_binding),
-            space_requested,
-            &SEND_PARTIAL_REGISTERED,
-        );
-        let shift_space_binding = ShortcutBinding {
-            id: "send_normal_space".to_string(),
-            name: "Normal Space (Shift+Space)".to_string(),
-            description: "Types a normal space on Shift+Space while recording.".to_string(),
-            default_binding: "shift+space".to_string(),
-            current_binding: "shift+space".to_string(),
-        };
-        reconcile_dynamic_binding_with(
-            app,
-            "send_normal_space",
-            Some(shift_space_binding),
-            space_requested,
-            &SEND_NORMAL_SPACE_REGISTERED,
         );
         reconcile_dynamic_binding_with(
             app,
@@ -876,16 +840,6 @@ pub fn change_floating_button_size_setting(app: AppHandle, size: u32) -> Result<
     settings.floating_button_size = size.clamp(32, 128);
     settings::write_settings(&app, settings);
     crate::floating_button::apply_floating_button_appearance(&app);
-    Ok(())
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn change_send_partial_on_space_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
-    let mut settings = settings::get_settings(&app);
-    settings.send_partial_on_space = enabled;
-    settings::write_settings(&app, settings);
-    schedule_cancel_reconcile(&app);
     Ok(())
 }
 

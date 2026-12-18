@@ -163,6 +163,7 @@ pub struct CaptureSink {
     /// counts; readiness is not speech.
     ready: Option<mpsc::Sender<()>>,
     samples: SampleBuffer,
+    paused_samples: SampleBuffer,
     heard_sound: bool,
 }
 
@@ -206,6 +207,7 @@ impl CaptureSink {
             paused: Arc::new(AtomicBool::new(false)),
             ready: Some(ready),
             samples: SampleBuffer::new(),
+            paused_samples: SampleBuffer::new(),
             heard_sound: false,
         }
     }
@@ -232,6 +234,12 @@ impl CaptureSink {
     /// partial sends.
     pub fn sample_buffer(&self) -> SampleBuffer {
         self.samples.clone()
+    }
+
+    /// Returns a clone of the shared drainable sample buffer for audio captured
+    /// while recording is paused.
+    pub fn paused_sample_buffer(&self) -> SampleBuffer {
+        self.paused_samples.clone()
     }
 
     /// The detector, from a sink that never recorded (its start failed).
@@ -292,6 +300,8 @@ impl Sink for CaptureSink {
             if self.policy != VadPolicy::Disabled {
                 let _ = self.vad.detector.push_frame(&self.zero_frame);
             }
+            let real = &chunk.samples[..chunk.valid_frames];
+            self.paused_samples.push(real, true);
             return;
         }
 

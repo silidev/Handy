@@ -1176,21 +1176,12 @@ impl ShortcutAction for CancelAction {
 struct SendPartialAction;
 
 impl ShortcutAction for SendPartialAction {
-    fn start(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
         let rm = app.state::<Arc<AudioRecordingManager>>();
         if !rm.is_recording() {
             return;
         }
-        if binding_id == "send_partial_space" {
-            if rm.is_paused() {
-                rm.set_paused(false);
-            } else {
-                crate::partial_send::trigger_partial_send(app);
-                rm.set_paused(true);
-            }
-        } else {
-            crate::partial_send::trigger_partial_send(app);
-        }
+        crate::partial_send::trigger_partial_send(app);
     }
 
     fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
@@ -1206,29 +1197,6 @@ impl ShortcutAction for FinishOnSpaceAction {
         if let Some(coordinator) = app.try_state::<crate::TranscriptionCoordinator>() {
             coordinator.finish_recording("transcribe");
         }
-    }
-
-    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
-        // Nothing to do on stop
-    }
-}
-
-// Send Normal Space Action (for Shift+Space while recording)
-struct SendNormalSpaceAction;
-
-impl ShortcutAction for SendNormalSpaceAction {
-    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
-        let app_clone = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            use enigo::{Direction, Key, Keyboard};
-            if let Some(enigo_state) = app_clone.try_state::<crate::input::EnigoState>() {
-                if let Ok(mut enigo) = enigo_state.0.lock() {
-                    if let Err(e) = enigo.key(Key::Unicode(' '), Direction::Click) {
-                        log::warn!("Failed to send normal space on Shift+Space: {}", e);
-                    }
-                }
-            }
-        });
     }
 
     fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
@@ -1294,14 +1262,6 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "send_partial".to_string(),
         Arc::new(SendPartialAction) as Arc<dyn ShortcutAction>,
-    );
-    map.insert(
-        "send_partial_space".to_string(),
-        Arc::new(SendPartialAction) as Arc<dyn ShortcutAction>,
-    );
-    map.insert(
-        "send_normal_space".to_string(),
-        Arc::new(SendNormalSpaceAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "finish_and_submit".to_string(),

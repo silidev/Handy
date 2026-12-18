@@ -1071,7 +1071,9 @@
     "loadingModel": "Modell wird geladen...",
     "sendPartial": "Bisheriges senden (Aufnahme läuft weiter)",
     "finishAndSubmit": "Beenden, einfügen & Enter senden",
-    "paused": "Pausiert (Leertaste = weiter)"
+    "pause": "Aufnahme pausieren",
+    "resume": "Aufnahme fortsetzen",
+    "paused": "Pausiert"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} blockiert möglicherweise 1 Tastenkürzel",

@@ -619,10 +619,12 @@ pub struct AudioRecordingManager {
     /// Shared sample buffer for the active recording, allowing mid-recording
     /// partial flushes without stopping the microphone stream.
     active_samples: Arc<Mutex<Option<SampleBuffer>>>,
+    /// Shared sample buffer for audio captured while paused.
+    active_paused_samples: Arc<Mutex<Option<SampleBuffer>>>,
     /// Set to true when at least one partial segment was flushed during the
     /// current recording, so an empty tail on stop does not raise MicrophoneSilent.
     had_partial_send: Arc<AtomicBool>,
-    /// True while mid-recording capture is paused (e.g. via Space partial send).
+    /// True while mid-recording capture is paused.
     paused: Arc<AtomicBool>,
     /// Lightweight capture stream for the Settings live mic level meter (idle only).
     mic_monitor: Arc<Mutex<Option<Recorder<MonitorSink>>>>,
@@ -669,6 +671,7 @@ impl AudioRecordingManager {
             cached_device: Arc::new(Mutex::new(None)),
             last_input_silent: Arc::new(AtomicBool::new(false)),
             active_samples: Arc::new(Mutex::new(None)),
+            active_paused_samples: Arc::new(Mutex::new(None)),
             had_partial_send: Arc::new(AtomicBool::new(false)),
             paused: Arc::new(AtomicBool::new(false)),
             mic_monitor: Arc::new(Mutex::new(None)),
@@ -1213,6 +1216,7 @@ impl AudioRecordingManager {
             .with_mic_level(mic_level_cb)
             .with_paused(Arc::clone(&self.paused));
             let sample_buffer = sink.sample_buffer();
+            let paused_sample_buffer = sink.paused_sample_buffer();
 
             let recorder = self.recorder.lock().unwrap();
             let Some(microphone) = recorder.as_ref() else {
@@ -1223,6 +1227,7 @@ impl AudioRecordingManager {
                 Ok(()) => {
                     let generation = self.capture_generation.fetch_add(1, Ordering::AcqRel) + 1;
                     *self.active_samples.lock().unwrap() = Some(sample_buffer);
+                    *self.active_paused_samples.lock().unwrap() = Some(paused_sample_buffer);
                     self.had_partial_send.store(false, Ordering::Release);
                     self.set_paused(false);
                     *self.is_recording.lock().unwrap() = true;
@@ -1398,7 +1403,71 @@ impl AudioRecordingManager {
 
     pub fn set_paused(&self, paused: bool) {
         self.paused.store(paused, Ordering::Release);
+        if !paused {
+            self.drain_and_save_paused_samples();
+        }
         let _ = self.app_handle.emit("recording-paused", paused);
+    }
+
+    fn drain_and_save_paused_samples(&self) {
+        let samples = self
+            .active_paused_samples
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(SampleBuffer::drain)
+            .unwrap_or_default();
+        if !samples.is_empty() {
+            Self::save_untranscribed_history(
+                &self.app_handle,
+                Self::pad_short_samples(samples),
+                "pause",
+            );
+        }
+    }
+
+    fn save_untranscribed_history(app: &tauri::AppHandle, samples: Vec<f32>, suffix: &str) {
+        if samples.is_empty() {
+            return;
+        }
+        let app_handle = app.clone();
+        let file_name = format!(
+            "handy-{}-{}.wav",
+            chrono::Utc::now().timestamp_millis(),
+            suffix
+        );
+        tauri::async_runtime::spawn(async move {
+            let Some(hm) = app_handle.try_state::<Arc<crate::managers::history::HistoryManager>>()
+            else {
+                return;
+            };
+            let wav_path = hm.recordings_dir().join(&file_name);
+            let sample_count = samples.len();
+            let wav_path_for_save = wav_path.clone();
+            let saved = tauri::async_runtime::spawn_blocking(move || {
+                crate::audio_toolkit::save_wav_file(&wav_path_for_save, &samples)
+            })
+            .await;
+
+            let ok = match saved {
+                Ok(Ok(())) => crate::audio_toolkit::verify_wav_file(&wav_path, sample_count).is_ok(),
+                _ => false,
+            };
+            if ok {
+                if let Err(err) = hm.save_entry(
+                    file_name,
+                    String::new(),
+                    false,
+                    None,
+                    None,
+                    None,
+                ) {
+                    error!("Failed to save untranscribed history entry: {err}");
+                }
+            } else {
+                error!("Failed to save untranscribed WAV file: {}", wav_path.display());
+            }
+        });
     }
 
     /// Starts a lightweight microphone capture stream (when idle) that emits
@@ -1515,6 +1584,8 @@ impl AudioRecordingManager {
                     }
                 };
                 *self.active_samples.lock().unwrap() = None;
+                self.drain_and_save_paused_samples();
+                *self.active_paused_samples.lock().unwrap() = None;
 
                 *self.is_recording.lock().unwrap() = false;
                 self.set_state(&mut self.state.lock().unwrap(), RecordingState::Idle);
@@ -1562,11 +1633,20 @@ impl AudioRecordingManager {
         match *state {
             RecordingState::Recording { .. } => {
                 *self.active_samples.lock().unwrap() = None;
+                self.drain_and_save_paused_samples();
+                *self.active_paused_samples.lock().unwrap() = None;
                 self.set_state(&mut state, RecordingState::Idle);
                 drop(state);
 
                 if let Some(microphone) = self.recorder.lock().unwrap().as_ref() {
-                    let _ = self.collect_recording(microphone); // Discard the result
+                    let samples = self.collect_recording(microphone);
+                    if !samples.is_empty() {
+                        Self::save_untranscribed_history(
+                            &self.app_handle,
+                            Self::pad_short_samples(samples),
+                            "cancel",
+                        );
+                    }
                 }
 
                 *self.is_recording.lock().unwrap() = false;

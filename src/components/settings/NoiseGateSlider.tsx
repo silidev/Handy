@@ -76,31 +76,43 @@ export const NoiseGateSlider: React.FC<NoiseGateSliderProps> = ({
       grouped={grouped}
       layout="horizontal"
     >
-      <div className="flex items-center gap-3 w-full max-w-[260px]">
+      <div className="flex items-center gap-3 w-full min-w-[200px] max-w-[260px]">
         <div
-          className="relative flex-1 h-5 rounded bg-mid-gray/25 overflow-hidden select-none"
+          className="relative flex-1 h-5 select-none flex items-center"
           title={`${Math.round(levelDb)} dB`}
         >
-          {/* Live RMS level bar */}
+          {/* Meter track */}
+          <div className="relative w-full h-3 rounded-full bg-mid-gray/25 overflow-hidden">
+            {/* Live RMS level bar */}
+            <div
+              className={`absolute inset-y-0 left-0 transition-[width] duration-75 ${
+                passesGate ? "bg-emerald-500/80" : "bg-mid-gray/55"
+              }`}
+              style={{ width: `${levelPercent}%` }}
+            />
+            {/* Subtle smoothed peak indicator */}
+            <div
+              className="absolute inset-y-0 w-0.5 bg-white/60 pointer-events-none"
+              style={{ left: `calc(${peakPercent}% - 1px)` }}
+            />
+            {/* Overlaid threshold line */}
+            <div
+              className={`absolute inset-y-0 w-0.5 pointer-events-none ${
+                isEnabled ? "bg-logo-primary" : "bg-mid-gray/60"
+              }`}
+              style={{ left: `calc(${thresholdPercent}% - 1px)` }}
+            />
+          </div>
+          {/* Visible slider thumb */}
           <div
-            className={`absolute inset-y-0 left-0 transition-[width] duration-75 ${
-              passesGate ? "bg-emerald-500/80" : "bg-mid-gray/55"
+            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border-2 shadow pointer-events-none transition-colors ${
+              isEnabled
+                ? "bg-logo-primary border-white"
+                : "bg-mid-gray border-white/80"
             }`}
-            style={{ width: `${levelPercent}%` }}
+            style={{ left: `${thresholdPercent}%` }}
           />
-          {/* Subtle smoothed peak indicator */}
-          <div
-            className="absolute inset-y-0 w-0.5 bg-white/60 pointer-events-none"
-            style={{ left: `calc(${peakPercent}% - 1px)` }}
-          />
-          {/* Overlaid threshold line */}
-          <div
-            className={`absolute inset-y-0 w-0.5 pointer-events-none ${
-              isEnabled ? "bg-logo-primary" : "bg-mid-gray/60"
-            }`}
-            style={{ left: `calc(${thresholdPercent}% - 1px)` }}
-          />
-          {/* Invisible range input spanning the -60..-10 dB portion of the -60..0 dB meter */}
+          {/* Interactive range input spanning the -60..-10 dB portion of the -60..0 dB meter */}
           <input
             type="range"
             min={DB_MIN}

@@ -318,6 +318,30 @@ const RecordingOverlay: React.FC = () => {
     </div>
   );
 
+  const pauseBtn = (
+    <button
+      className={`sx sx-pause ${isPaused ? "paused" : ""}`}
+      aria-label={isPaused ? t("overlay.resume") : t("overlay.pause")}
+      title={isPaused ? t("overlay.resume") : t("overlay.pause")}
+      disabled={!captureReady}
+      onClick={(e) => {
+        e.stopPropagation();
+        commands.togglePauseRecording();
+      }}
+    >
+      {isPaused ? (
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="5" fill="#ef4444" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="4.5" y="3.5" width="2.5" height="9" rx="0.8" fill="currentColor" />
+          <rect x="9" y="3.5" width="2.5" height="9" rx="0.8" fill="currentColor" />
+        </svg>
+      )}
+    </button>
+  );
+
   const sendBtn = (
     <button
       className={`sx sx-send ${pendingPartials > 0 ? "sending" : ""}`}
@@ -409,6 +433,7 @@ const RecordingOverlay: React.FC = () => {
       )}
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
+        {showCancel && pauseBtn}
         {showCancel && sendBtn}
         {showCancel && finishAndSubmitBtn}
         {showCancel && cancelBtn}

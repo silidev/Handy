@@ -25,6 +25,18 @@ pub fn send_partial_recording(app: AppHandle) -> bool {
 
 #[tauri::command]
 #[specta::specta]
+pub fn toggle_pause_recording(app: AppHandle) -> bool {
+    let rm = app.state::<std::sync::Arc<crate::managers::audio::AudioRecordingManager>>();
+    if !rm.is_recording() {
+        return false;
+    }
+    let next = !rm.is_paused();
+    rm.set_paused(next);
+    next
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn finish_recording(app: AppHandle) {
     if let Some(c) = app.try_state::<crate::TranscriptionCoordinator>() {
         c.finish_recording("overlay");
