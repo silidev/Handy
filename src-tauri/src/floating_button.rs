@@ -164,7 +164,7 @@ pub fn create_floating_button(app_handle: &AppHandle) {
                 )));
             }
 
-            if !crate::overlay::is_session_showing() {
+            if !crate::overlay::is_overlay_visible() {
                 show_floating_button(app_handle);
             }
             crate::text_field_focus::start_watcher(app_handle.clone());
@@ -205,7 +205,7 @@ pub fn force_show_floating_button(app_handle: &AppHandle) {
 /// Clears the tray-click force-visible override after a completed dictation.
 pub fn clear_force_visible(app_handle: &AppHandle) {
     FORCE_VISIBLE.store(false, Ordering::SeqCst);
-    if !FOCUS_ALLOWS_BUTTON.load(Ordering::SeqCst) && !crate::overlay::is_session_showing() {
+    if !FOCUS_ALLOWS_BUTTON.load(Ordering::SeqCst) && !crate::overlay::is_overlay_visible() {
         hide_floating_button(app_handle);
     }
 }
@@ -213,7 +213,7 @@ pub fn clear_force_visible(app_handle: &AppHandle) {
 /// Updates visibility from the Windows text-field focus watcher (unless forced visible).
 pub fn set_focus_allows_button(app_handle: &AppHandle, allows: bool) {
     FOCUS_ALLOWS_BUTTON.store(allows, Ordering::SeqCst);
-    if crate::overlay::is_session_showing() || FORCE_VISIBLE.load(Ordering::SeqCst) {
+    if crate::overlay::is_overlay_visible() || FORCE_VISIBLE.load(Ordering::SeqCst) {
         return;
     }
     let currently_visible = is_floating_button_visible(app_handle);
@@ -226,7 +226,7 @@ pub fn set_focus_allows_button(app_handle: &AppHandle, allows: bool) {
 
 /// Shows the floating trigger button without stealing focus.
 pub fn show_floating_button(app_handle: &AppHandle) {
-    if crate::overlay::is_session_showing() {
+    if crate::overlay::is_overlay_visible() {
         return;
     }
     if !FORCE_VISIBLE.load(Ordering::SeqCst) && !FOCUS_ALLOWS_BUTTON.load(Ordering::SeqCst) {

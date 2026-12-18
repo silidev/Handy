@@ -85,6 +85,21 @@ pub fn save_overlay_position(app: AppHandle, x: i32, y: i32) {
 
 #[tauri::command]
 #[specta::specta]
+pub fn open_history_window(app: AppHandle) -> Result<(), String> {
+    use tauri::Emitter;
+    crate::show_main_window(&app);
+    let _ = app.emit_to("main", "show-history", ());
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn paste_last_transcript(app: AppHandle) {
+    crate::tray::paste_last_transcript(&app);
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn is_portable() -> bool {
     crate::portable::is_portable()
 }

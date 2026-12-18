@@ -659,6 +659,17 @@ async saveFloatingButtonPosition(x: number, y: number) : Promise<void> {
 async saveOverlayPosition(x: number, y: number) : Promise<void> {
     await TAURI_INVOKE("save_overlay_position", { x, y });
 },
+async openHistoryWindow() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_history_window") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async pasteLastTranscript() : Promise<void> {
+    await TAURI_INVOKE("paste_last_transcript");
+},
 async isPortable() : Promise<boolean> {
     return await TAURI_INVOKE("is_portable");
 },

@@ -3,6 +3,7 @@
     "settings": "Einstellungen...",
     "checkUpdates": "Nach Updates suchen...",
     "copyLastTranscript": "Letzte Transkription kopieren",
+    "monitorMode": "Monitor-Modus",
     "unloadModel": "Modell entladen",
     "model": "Modell",
     "quit": "Beenden",
@@ -1108,7 +1109,9 @@
     "resume": "Aufnahme fortsetzen",
     "paused": "Pausiert",
     "pasteTarget": "Wird eingefügt in: {{app}}",
-    "pasteTargetWithTitle": "Wird eingefügt in: {{app}} ({{title}})"
+    "pasteTargetWithTitle": "Wird eingefügt in: {{app}} ({{title}})",
+    "openHistory": "Verlauf öffnen",
+    "pasteLast": "Letzte Transkription einfügen"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} blockiert möglicherweise 1 Tastenkürzel",

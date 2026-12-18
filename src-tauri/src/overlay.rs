@@ -50,11 +50,11 @@ tauri_panel! {
 // width from 320 (--ov-rest-w) to 328 (--ov-work-w) and expands from center, so
 // the window must fit the widest state plus a little slack. The longest notice
 // titles need nearly all of it.
-const OVERLAY_WIDTH: f64 = 650.0;
+const OVERLAY_WIDTH: f64 = 820.0;
 const OVERLAY_HEIGHT: f64 = 108.0;
 
-// Actual is 680x180, just a little extra
-const OVERLAY_STREAM_WIDTH: f64 = 690.0;
+// Actual is 860x180, just a little extra
+const OVERLAY_STREAM_WIDTH: f64 = 880.0;
 const OVERLAY_STREAM_HEIGHT: f64 = 180.0;
 
 #[derive(Clone, Serialize)]
@@ -687,6 +687,7 @@ fn show_overlay_state(app_handle: &AppHandle, state: &str) {
 
 fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
     // Size the overlay for this state (compact vs. streaming), then position it.
+    OVERLAY_WINDOW_VISIBLE.store(true, Ordering::SeqCst);
     crate::floating_button::hide_floating_button(app_handle);
     let (width, height) = overlay_dimensions(state);
     if let Some(overlay_window) = app_handle.get_webview_window("recording_overlay") {
@@ -887,6 +888,12 @@ pub fn is_session_showing() -> bool {
     OVERLAY_SESSION_SHOWING.load(Ordering::SeqCst)
 }
 
+/// True while the overlay window is on screen (including notice overlays and
+/// the fade-out delay).
+pub fn is_overlay_visible() -> bool {
+    OVERLAY_SESSION_SHOWING.load(Ordering::SeqCst) || OVERLAY_WINDOW_VISIBLE.load(Ordering::SeqCst)
+}
+
 /// Updates the overlay window position based on current settings
 pub fn update_overlay_position(app_handle: &AppHandle) {
     // Positioning queries monitors/cursor (GDK/Xlib on Linux) and moves the
@@ -951,6 +958,9 @@ static OVERLAY_NOTICE_GENERATION: AtomicU64 = AtomicU64::new(u64::MAX);
 /// Set while the overlay shows a recording or transcribing session.
 static OVERLAY_SESSION_SHOWING: AtomicBool = AtomicBool::new(false);
 
+/// Set while the overlay window itself is shown (including notices/fade-out).
+static OVERLAY_WINDOW_VISIBLE: AtomicBool = AtomicBool::new(false);
+
 /// Whether the overlay's current session uses the Live window. The style alone
 /// can't say: a model that doesn't stream gets the compact pill under Live too.
 static OVERLAY_SESSION_LIVE: AtomicBool = AtomicBool::new(false);
@@ -978,8 +988,12 @@ pub fn hide_recording_overlay(app_handle: &AppHandle) {
                 return;
             }
             let _ = window_clone.hide();
+            OVERLAY_WINDOW_VISIBLE.store(false, Ordering::SeqCst);
             crate::floating_button::show_floating_button(&app_clone);
         });
+    } else {
+        OVERLAY_WINDOW_VISIBLE.store(false, Ordering::SeqCst);
+        crate::floating_button::show_floating_button(app_handle);
     }
 }
 

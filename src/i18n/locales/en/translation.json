@@ -3,6 +3,7 @@
     "settings": "Settings...",
     "checkUpdates": "Check for Updates...",
     "copyLastTranscript": "Copy Last Transcript",
+    "monitorMode": "Monitor Mode",
     "unloadModel": "Unload Model",
     "model": "Model",
     "quit": "Quit",
@@ -1108,7 +1109,9 @@
     "resume": "Resume recording",
     "paused": "Paused",
     "pasteTarget": "Will paste into: {{app}}",
-    "pasteTargetWithTitle": "Will paste into: {{app}} ({{title}})"
+    "pasteTargetWithTitle": "Will paste into: {{app}} ({{title}})",
+    "openHistory": "Open history",
+    "pasteLast": "Paste last transcription"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} may be blocking 1 shortcut",

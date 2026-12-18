@@ -2,6 +2,7 @@ mod actions;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod apple_intelligence;
 mod audio_feedback;
+mod audio_monitor;
 pub mod audio_toolkit;
 mod autostart;
 mod catalog;
@@ -367,6 +368,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             }
             "copy_last_transcript" => {
                 tray::copy_last_transcript(app);
+            }
+            "toggle_monitor_mode" => {
+                tray::toggle_monitor_mode(app);
             }
             "unload_model" => {
                 let transcription_manager = app.state::<Arc<TranscriptionManager>>();
@@ -852,6 +856,8 @@ pub fn run(cli_args: CliArgs) {
             commands::move_floating_button,
             commands::save_floating_button_position,
             commands::save_overlay_position,
+            commands::open_history_window,
+            commands::paste_last_transcript,
             commands::is_portable,
             commands::is_update_checks_locked,
             commands::get_app_dir_path,

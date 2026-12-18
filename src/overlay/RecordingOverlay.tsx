@@ -359,6 +359,72 @@ const RecordingOverlay: React.FC = () => {
     </div>
   );
 
+  const historyBtn = (
+    <button
+      className="sx sx-history"
+      aria-label={t("overlay.openHistory")}
+      title={t("overlay.openHistory")}
+      onClick={(e) => {
+        e.stopPropagation();
+        commands.openHistoryWindow().catch(() => {});
+      }}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7M2.5 2.7v3h3"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+        <path
+          d="M8 5v3.2l2.1 1.2"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </svg>
+    </button>
+  );
+
+  const pasteBtn = (
+    <button
+      className="sx sx-paste"
+      aria-label={t("overlay.pasteLast")}
+      title={t("overlay.pasteLast")}
+      onClick={(e) => {
+        e.stopPropagation();
+        commands.pasteLastTranscript().catch(() => {});
+      }}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect
+          x="3.5"
+          y="3.5"
+          width="9"
+          height="10"
+          rx="1.2"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          fill="none"
+        />
+        <rect
+          x="5.8"
+          y="2"
+          width="4.4"
+          height="2.4"
+          rx="0.6"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          fill="var(--s-surface)"
+        />
+      </svg>
+    </button>
+  );
+
   const pauseBtn = (
     <button
       className={`sx sx-pause ${isPaused ? "paused" : ""}`}
@@ -455,10 +521,12 @@ const RecordingOverlay: React.FC = () => {
     </span>
   );
 
-  // dot/pause + target app (left) | meter (center) | timer + pause + send + stop + cancel (right)
+  // history + paste + dot/pause + target app (left) | meter (center) | timer + pause + send + stop + cancel (right)
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase sbase-listen">
       <div className="sbase-l">
+        {historyBtn}
+        {pasteBtn}
         {isPaused ? (
           <svg
             className="sdot-paused-icon"

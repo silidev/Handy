@@ -70,6 +70,8 @@ struct MenuInputs {
     downloaded_models: Vec<(String, String)>,
     locale: String,
     update_checks_enabled: bool,
+    /// Whether live microphone audio monitoring is enabled.
+    monitor_mode: bool,
     /// The language submenu, when the selected model has languages to pick.
     language: Option<LanguageMenu>,
 }
@@ -393,6 +395,7 @@ fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
             downloaded_models,
             locale: settings.app_language,
             update_checks_enabled: settings.update_checks_enabled,
+            monitor_mode: crate::audio_monitor::is_enabled(),
             language,
         },
     }
@@ -689,6 +692,19 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
         true,
         None::<&str>,
     )?;
+    let monitor_mode_label = if strings.monitor_mode.is_empty() {
+        get_tray_translations(Some("en".to_string())).monitor_mode
+    } else {
+        strings.monitor_mode.clone()
+    };
+    let monitor_mode_i = CheckMenuItem::with_id(
+        app,
+        "toggle_monitor_mode",
+        &monitor_mode_label,
+        true,
+        inputs.monitor_mode,
+        None::<&str>,
+    )?;
     let quit_i = MenuItem::with_id(app, "quit", &strings.quit, true, quit_accelerator)?;
     let separator = || PredefinedMenuItem::separator(app);
 
@@ -702,6 +718,7 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &cancel_i,
                 &separator()?,
                 &copy_last_transcript_i,
+                &monitor_mode_i,
                 &separator()?,
                 &settings_i,
                 &check_updates_i,
@@ -741,6 +758,7 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &version_i,
                 &separator()?,
                 &copy_last_transcript_i,
+                &monitor_mode_i,
                 &separator()?,
                 &model_submenu,
                 &unload_model_i,
@@ -751,9 +769,9 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &quit_i,
             ],
         )?;
-        // Right below the model submenu: version, separator, copy, separator, model.
+        // Right below the model submenu: version, separator, copy, monitor, separator, model.
         if let Some(language) = &inputs.language {
-            menu.insert(&language_submenu(app, &strings, language)?, 5)?;
+            menu.insert(&language_submenu(app, &strings, language)?, 6)?;
         }
         menu
     };
@@ -868,6 +886,43 @@ pub fn copy_last_transcript(app: &AppHandle) {
     }
 
     info!("Copied last transcript to clipboard via tray.");
+}
+
+pub fn paste_last_transcript(app: &AppHandle) {
+    let history_manager = app.state::<Arc<HistoryManager>>();
+    let entry = match history_manager.get_latest_completed_entry() {
+        Ok(Some(entry)) => entry,
+        Ok(None) => {
+            warn!("No completed transcription history entries available to paste.");
+            return;
+        }
+        Err(err) => {
+            error!(
+                "Failed to fetch last completed transcription entry: {}",
+                err
+            );
+            return;
+        }
+    };
+
+    let text = last_transcript_text(&entry).to_string();
+    if text.trim().is_empty() {
+        warn!("Last completed transcription is empty; skipping paste.");
+        return;
+    }
+
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        if let Err(err) = crate::clipboard::paste(text, handle) {
+            error!("Failed to paste last transcript: {}", err);
+        }
+    });
+}
+
+pub fn toggle_monitor_mode(app: &AppHandle) {
+    let next = !crate::audio_monitor::is_enabled();
+    crate::audio_monitor::set_enabled(app, next);
+    update_tray_menu(app);
 }
 
 #[cfg(test)]
@@ -1048,6 +1103,7 @@ mod tests {
             downloaded_models: vec![("small".to_string(), "Small".to_string())],
             locale: "en".to_string(),
             update_checks_enabled: true,
+            monitor_mode: false,
             language: None,
         }
     }

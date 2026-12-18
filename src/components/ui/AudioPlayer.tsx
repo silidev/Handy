@@ -319,7 +319,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
 
       <div className="flex-1 flex items-center gap-2">
         <span className="text-xs text-ink-2 min-w-[30px] tabular-nums">
-          {formatTime(currentTime)}
+          {duration > 0 ? formatTime(currentTime) : ""}
         </span>
 
         <input
@@ -339,7 +339,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         />
 
         <span className="text-xs text-ink-2 min-w-[30px] tabular-nums">
-          {formatTime(duration)}
+          {duration > 0 ? formatTime(duration) : ""}
         </span>
       </div>
     </div>
