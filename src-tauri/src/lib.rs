@@ -26,6 +26,7 @@ pub mod portable;
 #[cfg(target_os = "linux")]
 mod primary_selection;
 mod remote_asr_client;
+pub mod replacements;
 mod secure_input;
 mod settings;
 mod shortcut;
@@ -547,7 +548,7 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
                 println!("  {}", d);
             }
         }
-        if args.transcribe_file.is_none() {
+        if args.transcribe_file.is_none() && !args.list_models && !args.list_replacements {
             return 0;
         }
     }
@@ -587,6 +588,24 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
                     width = width
                 );
             }
+        }
+        if args.transcribe_file.is_none() && !args.list_replacements {
+            return 0;
+        }
+    }
+
+    if args.list_replacements {
+        let settings = crate::settings::get_settings(app);
+        if args.json {
+            match serde_json::to_string_pretty(&settings.replacements) {
+                Ok(s) => println!("{}", s),
+                Err(e) => {
+                    eprintln!("error: failed to serialize replacements: {}", e);
+                    return 1;
+                }
+            }
+        } else {
+            print!("{}", replacements::format_tsv(&settings.replacements));
         }
         if args.transcribe_file.is_none() {
             return 0;
@@ -896,6 +915,9 @@ pub fn run(cli_args: CliArgs) {
             commands::history::transcribe_file,
             commands::history::update_history_limit,
             commands::history::update_recording_retention_period,
+            commands::replacements::update_replacements,
+            commands::replacements::import_replacements_tsv,
+            commands::replacements::export_replacements_tsv,
             helpers::clamshell::is_laptop,
             notices::get_active_notices,
             notices::dismiss_notice,
@@ -924,8 +946,10 @@ pub fn run(cli_args: CliArgs) {
 
     // The headless path must run as its own instance (see the single-instance
     // note below), not forward to an already-running app.
-    let headless_mode =
-        cli_args.transcribe_file.is_some() || cli_args.list_devices || cli_args.list_models;
+    let headless_mode = cli_args.transcribe_file.is_some()
+        || cli_args.list_devices
+        || cli_args.list_models
+        || cli_args.list_replacements;
 
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default()
@@ -997,6 +1021,23 @@ pub fn run(cli_args: CliArgs) {
                 signal_handle::send_transcription_input(app, "transcribe_with_post_process", "CLI");
             } else if args.iter().any(|a| a == "--cancel") {
                 crate::utils::cancel_current_operation(app);
+            } else if let Ok(parsed) = <CliArgs as clap::Parser>::try_parse_from(&args) {
+                if parsed.import_replacements.is_some() || parsed.export_replacements.is_some() {
+                    if let Some(ref path) = parsed.import_replacements {
+                        if let Err(e) = replacements::import_from_file(app, path, parsed.replace) {
+                            log::error!("CLI --import-replacements failed: {}", e);
+                        }
+                    }
+                    if let Some(ref path) = parsed.export_replacements {
+                        if let Err(e) = replacements::export_to_file(app, path) {
+                            log::error!("CLI --export-replacements failed: {}", e);
+                        }
+                    }
+                } else {
+                    #[cfg(target_os = "macos")]
+                    tray::recreate_tray_icon(app);
+                    show_main_window(app);
+                }
             } else {
                 // A second process was launched without remote-control flags
                 // (e.g. the binary run from a shell). On macOS, relaunching the
@@ -1053,8 +1094,41 @@ pub fn run(cli_args: CliArgs) {
 
             specta_builder.mount_events(app);
 
+            // One-shot CLI import/export when no running instance handled it via single_instance.
+            if !headless_mode
+                && (cli_args.import_replacements.is_some()
+                    || cli_args.export_replacements.is_some())
+            {
+                let mut exit_code = 0;
+                if let Some(ref path) = cli_args.import_replacements {
+                    match replacements::import_from_file(app.handle(), path, cli_args.replace) {
+                        Ok(res) => println!(
+                            "Imported {} replacement(s) ({} added, {} skipped).",
+                            res.total, res.added, res.skipped
+                        ),
+                        Err(e) => {
+                            eprintln!("error: {}", e);
+                            exit_code = 1;
+                        }
+                    }
+                }
+                if let Some(ref path) = cli_args.export_replacements {
+                    match replacements::export_to_file(app.handle(), path) {
+                        Ok(count) => println!("Exported {} replacement(s) to '{}'.", count, path.display()),
+                        Err(e) => {
+                            eprintln!("error: {}", e);
+                            exit_code = 1;
+                        }
+                    }
+                }
+                use std::io::Write;
+                let _ = std::io::stdout().flush();
+                let _ = std::io::stderr().flush();
+                std::process::exit(exit_code);
+            }
+
             // Headless one-shot path (`--transcribe-file` / `--list-devices` /
-            // `--list-models`): initialize only what transcription needs — the
+            // `--list-models` / `--list-replacements`): initialize only what transcription needs — the
             // store/paths plugins, the model + transcription managers, and the
             // transcribe-cpp backend + accelerator settings — then run on a worker
             // thread and exit. Deliberately skips the window, tray, overlay, audio

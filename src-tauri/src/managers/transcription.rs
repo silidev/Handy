@@ -1902,9 +1902,15 @@ fn post_process_transcription_text(
             settings.filler_word_removal_enabled,
         );
 
-        let text = normalize_transcription_output(&without_fillers);
+        let pre_replace = normalize_transcription_output(&without_fillers);
+        let text = if !settings.replacements.is_empty() {
+            crate::replacements::apply_replacements(&pre_replace, &settings.replacements)
+        } else {
+            pre_replace.clone()
+        };
         // Short, wordless clips often come back as just "." or "?".
-        if text.chars().any(char::is_alphanumeric) {
+        // Keep punctuation-only results produced by an explicit replacement rule.
+        if text.chars().any(char::is_alphanumeric) || (!text.is_empty() && text != pre_replace) {
             text
         } else {
             String::new()

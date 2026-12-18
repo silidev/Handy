@@ -64,4 +64,21 @@ pub struct CliArgs {
     /// Emit --transcribe-file results as JSON.
     #[arg(long)]
     pub json: bool,
+
+    /// Import replacement rules from a Dictate-compatible TSV file.
+    /// Defaults to merging (keeping existing entries); pass --replace to overwrite.
+    #[arg(long, value_name = "TSV")]
+    pub import_replacements: Option<PathBuf>,
+
+    /// When used with --import-replacements, replace all existing rules instead of merging.
+    #[arg(long)]
+    pub replace: bool,
+
+    /// Export replacement rules to a Dictate-compatible TSV file.
+    #[arg(long, value_name = "TSV")]
+    pub export_replacements: Option<PathBuf>,
+
+    /// Print configured replacement rules (TSV, or JSON with --json) and exit.
+    #[arg(long)]
+    pub list_replacements: bool,
 }

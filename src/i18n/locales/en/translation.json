@@ -15,6 +15,7 @@
   "sidebar": {
     "general": "General",
     "models": "Models",
+    "replacements": "Replacements",
     "advanced": "Advanced",
     "postProcessing": "Post Process",
     "history": "History",
@@ -324,6 +325,42 @@
     "lockedWhileTranscribing": "You can switch models once History finishes transcribing."
   },
   "settings": {
+    "replacements": {
+      "title": "Replacements",
+      "description": "Replace recognized words or phrases automatically in the final transcription. The replacement text is always inserted verbatim.",
+      "add": "Add",
+      "addTooltip": "Add a new replacement rule",
+      "import": "Import TSV",
+      "importTooltip": "Import rules from a Dictate-compatible TSV file",
+      "export": "Export TSV",
+      "exportTooltip": "Export all rules to a Dictate-compatible TSV file",
+      "empty": "No replacement rules yet. Click Add or Import TSV to get started.",
+      "fromPlaceholder": "Recognized text",
+      "toPlaceholder": "Replacement text",
+      "removeTooltip": "Remove this replacement rule",
+      "columns": {
+        "caseSensitive": "Case sensitive",
+        "caseSensitiveTooltip": "When checked, matching is case-sensitive. The replacement text is always inserted verbatim.",
+        "wholeWord": "Whole word",
+        "wholeWordTooltip": "When checked, only whole words (Unicode-aware) are matched. Uncheck to match anywhere inside words or phrases.",
+        "from": "Search",
+        "to": "Replace with",
+        "remove": "Remove"
+      },
+      "importModal": {
+        "title": "Import replacements",
+        "description": "How should the imported rules be combined with your existing list?",
+        "merge": "Merge (keep existing)",
+        "mergeTooltip": "Add new rules from the TSV file and keep existing entries on conflict.",
+        "replace": "Replace all",
+        "replaceTooltip": "Overwrite all existing rules with the contents of the TSV file.",
+        "cancel": "Cancel"
+      },
+      "importSuccess": "Imported {{total}} rule(s): {{added}} added, {{skipped}} skipped.",
+      "importError": "Failed to import replacements",
+      "exportSuccess": "Exported {{count}} rule(s).",
+      "exportError": "Failed to export replacements"
+    },
     "modelSettings": {
       "title": "{{model}} Settings"
     },

@@ -15,6 +15,7 @@
   "sidebar": {
     "general": "Allgemein",
     "models": "Modelle",
+    "replacements": "Ersetzungen",
     "advanced": "Erweitert",
     "postProcessing": "Nachbearbeitung",
     "history": "Verlauf",
@@ -324,6 +325,42 @@
     "lockedWhileTranscribing": "Du kannst das Modell wechseln, sobald die Transkription im Verlauf fertig ist."
   },
   "settings": {
+    "replacements": {
+      "title": "Ersetzungen",
+      "description": "Ersetzt erkannte Wörter oder Phrasen automatisch im fertigen Text. Der Ersatztext wird immer exakt wie angegeben eingefügt.",
+      "add": "Hinzufügen",
+      "addTooltip": "Neue Ersetzungsregel hinzufügen",
+      "import": "TSV importieren",
+      "importTooltip": "Regeln aus einer Dictate-kompatiblen TSV-Datei importieren",
+      "export": "TSV exportieren",
+      "exportTooltip": "Alle Regeln in eine Dictate-kompatible TSV-Datei exportieren",
+      "empty": "Noch keine Ersetzungsregeln vorhanden. Klicke auf Hinzufügen oder TSV importieren.",
+      "fromPlaceholder": "Erkannter Text",
+      "toPlaceholder": "Ersatztext",
+      "removeTooltip": "Diese Ersetzungsregel entfernen",
+      "columns": {
+        "caseSensitive": "Case sensitive",
+        "caseSensitiveTooltip": "Wenn aktiviert, wird Groß-/Kleinschreibung bei der Erkennung beachtet. Der Ersatztext wird immer exakt eingefügt.",
+        "wholeWord": "Ganzes Wort",
+        "wholeWordTooltip": "Wenn aktiviert, werden nur ganze Wörter (Unicode-bewusst, inkl. Umlaute/ß) erkannt. Sonst auch innerhalb von Wörtern oder Phrasen.",
+        "from": "Suchen",
+        "to": "Ersetzen durch",
+        "remove": "Entfernen"
+      },
+      "importModal": {
+        "title": "Ersetzungen importieren",
+        "description": "Wie sollen die importierten Regeln mit deiner bestehenden Liste kombiniert werden?",
+        "merge": "Vereinigen (Bestehende behalten)",
+        "mergeTooltip": "Neue Regeln aus der TSV-Datei hinzufügen und bestehende Einträge bei Duplikaten behalten.",
+        "replace": "Alle ersetzen",
+        "replaceTooltip": "Alle bestehenden Regeln durch den Inhalt der TSV-Datei ersetzen.",
+        "cancel": "Abbrechen"
+      },
+      "importSuccess": "{{total}} Regel(n) importiert: {{added}} hinzugefügt, {{skipped}} übersprungen.",
+      "importError": "Import der Ersetzungen fehlgeschlagen",
+      "exportSuccess": "{{count}} Regel(n) exportiert.",
+      "exportError": "Export der Ersetzungen fehlgeschlagen"
+    },
     "modelSettings": {
       "title": "{{model}}-Einstellungen"
     },

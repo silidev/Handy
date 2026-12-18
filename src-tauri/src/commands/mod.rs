@@ -2,6 +2,7 @@ pub mod audio;
 pub mod history;
 pub mod models;
 pub mod remote_asr;
+pub mod replacements;
 pub mod transcription;
 
 use crate::settings::{
