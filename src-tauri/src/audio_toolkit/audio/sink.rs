@@ -273,28 +273,46 @@ impl CaptureSink {
         on_audio(frame);
     }
 
-    fn process_vad_frame(&mut self, full_frame: &[f32], valid_len: usize) {
-        if self.policy == VadPolicy::Disabled {
-            Self::emit(&self.samples, &self.on_audio, &full_frame[..valid_len], true);
+    fn process_vad_fields(
+        vad: &mut CaptureVad,
+        policy: VadPolicy,
+        samples: &SampleBuffer,
+        on_audio: &AudioFrameCallback,
+        full_frame: &[f32],
+        valid_len: usize,
+    ) {
+        if policy == VadPolicy::Disabled {
+            Self::emit(samples, on_audio, &full_frame[..valid_len], true);
             return;
         }
 
         // The detector needs whole frames, so the final chunk goes in with its
         // zero padding; at most one frame of silence reaches the recording.
-        match self
-            .vad
+        match vad
             .detector
             .push_frame(full_frame)
             .unwrap_or(VadFrame::Speech(full_frame))
         {
             VadFrame::Speech(frame) => {
-                Self::emit(&self.samples, &self.on_audio, frame, false);
-                if self.vad.detector.is_last_frame_voiced() {
-                    self.samples.mark_voiced();
+                Self::emit(samples, on_audio, frame, false);
+                if vad.detector.is_last_frame_voiced() {
+                    samples.mark_voiced();
                 }
             }
             VadFrame::Noise => {}
         }
+    }
+
+    #[allow(dead_code)]
+    fn process_vad_frame(&mut self, full_frame: &[f32], valid_len: usize) {
+        Self::process_vad_fields(
+            &mut self.vad,
+            self.policy,
+            &self.samples,
+            &self.on_audio,
+            full_frame,
+            valid_len,
+        );
     }
 }
 
@@ -341,7 +359,14 @@ impl Sink for CaptureSink {
             cb(frame_rms_db(real));
         }
 
-        self.process_vad_frame(full_frame, chunk.valid_frames);
+        Self::process_vad_fields(
+            &mut self.vad,
+            self.policy,
+            &self.samples,
+            &self.on_audio,
+            full_frame,
+            chunk.valid_frames,
+        );
     }
 }
 
