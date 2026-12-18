@@ -1,5 +1,5 @@
-// Prevents additional console window on Windows in release, DO NOT REMOVE!!
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// Prevents additional console window on Windows (including debug builds)
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 use clap::Parser;
 use handy_app_lib::CliArgs;
