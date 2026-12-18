@@ -57,7 +57,7 @@ const OVERLAY_HEIGHT: f64 = 108.0;
 const OVERLAY_STREAM_WIDTH: f64 = 880.0;
 const OVERLAY_STREAM_HEIGHT: f64 = 180.0;
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct OverlayTargetApp {
     app_name: String,
@@ -65,17 +65,66 @@ struct OverlayTargetApp {
 }
 
 static CURRENT_TARGET_APP: Mutex<Option<OverlayTargetApp>> = Mutex::new(None);
+#[cfg(target_os = "windows")]
+static TARGET_APP_WATCHER_RUNNING: AtomicBool = AtomicBool::new(false);
 
-/// Stores and broadcasts the target app captured when the current recording started.
-pub fn set_target_app(app_handle: &AppHandle, info: Option<(String, String)>) {
-    let payload = info.map(|(app_name, window_title)| OverlayTargetApp {
-        app_name,
-        window_title,
-    });
-    if let Ok(mut guard) = CURRENT_TARGET_APP.lock() {
-        *guard = payload.clone();
+/// Queries the active foreground window and broadcasts an update to the overlay
+/// when the target app or window title changes.
+pub fn refresh_target_app(app_handle: &AppHandle) {
+    let payload = crate::utils::capture_foreground_window()
+        .and_then(crate::utils::target_window_app_info)
+        .map(|(app_name, window_title)| OverlayTargetApp {
+            app_name,
+            window_title,
+        });
+    let changed = if let Ok(mut guard) = CURRENT_TARGET_APP.lock() {
+        if *guard != payload {
+            *guard = payload.clone();
+            true
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+    if changed {
+        let _ = app_handle.emit_to("recording_overlay", "overlay-target-app", payload);
     }
-    let _ = app_handle.emit_to("recording_overlay", "overlay-target-app", payload);
+}
+
+/// Polls the active foreground window while a session overlay is visible so the
+/// badge always reflects where the next paste will land.
+fn start_target_app_watcher(app_handle: &AppHandle) {
+    #[cfg(target_os = "windows")]
+    {
+        if TARGET_APP_WATCHER_RUNNING
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return;
+        }
+        let handle = app_handle.clone();
+        let spawned = std::thread::Builder::new()
+            .name("overlay-target-app".into())
+            .spawn(move || {
+                struct WatcherGuard;
+                impl Drop for WatcherGuard {
+                    fn drop(&mut self) {
+                        TARGET_APP_WATCHER_RUNNING.store(false, Ordering::SeqCst);
+                    }
+                }
+                let _guard = WatcherGuard;
+                while OVERLAY_SESSION_SHOWING.load(Ordering::SeqCst) {
+                    refresh_target_app(&handle);
+                    std::thread::sleep(Duration::from_millis(250));
+                }
+            });
+        if spawned.is_err() {
+            TARGET_APP_WATCHER_RUNNING.store(false, Ordering::SeqCst);
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = app_handle;
 }
 
 fn current_target_app() -> Option<OverlayTargetApp> {
@@ -671,6 +720,8 @@ fn show_overlay_state(app_handle: &AppHandle, state: &str) {
     }
     OVERLAY_SESSION_SHOWING.store(true, Ordering::SeqCst);
     OVERLAY_SESSION_LIVE.store(is_live_state(state), Ordering::SeqCst);
+    refresh_target_app(app_handle);
+    start_target_app_watcher(app_handle);
 
     // The rest queries monitors and the cursor and mutates window geometry. On
     // Linux the monitor/cursor lookups hit GDK/Xlib on the process's shared X11
