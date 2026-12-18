@@ -159,6 +159,7 @@ pub struct CaptureSink {
     samples: SampleBuffer,
     paused_samples: SampleBuffer,
     heard_sound: bool,
+    gain_buffer: Vec<f32>,
 }
 
 /// Spectrum window at 16 kHz: 32 ms, near the overlay's ~30 Hz refresh.
@@ -200,6 +201,7 @@ impl CaptureSink {
             samples: SampleBuffer::new(),
             paused_samples: SampleBuffer::new(),
             heard_sound: false,
+            gain_buffer: Vec::with_capacity(frame_samples),
         }
     }
 
@@ -315,7 +317,22 @@ impl Sink for CaptureSink {
         }
 
         // Mono by construction: the recorder mixes down or picks one channel.
-        let real = &chunk.samples[..chunk.valid_frames];
+        let gain = crate::audio_monitor::mic_input_gain_linear();
+        let (full_frame, real): (&[f32], &[f32]) = if (gain - 1.0).abs() > 1e-4 {
+            self.gain_buffer.clear();
+            self.gain_buffer.resize(chunk.samples.len(), 0.0);
+            for (dst, &src) in self
+                .gain_buffer
+                .iter_mut()
+                .zip(chunk.samples.iter())
+                .take(chunk.valid_frames)
+            {
+                *dst = (src * gain).clamp(-1.0, 1.0);
+            }
+            (&self.gain_buffer, &self.gain_buffer[..chunk.valid_frames])
+        } else {
+            (chunk.samples, &chunk.samples[..chunk.valid_frames])
+        };
         crate::audio_monitor::push_frame(real);
         if let Some(levels) = self.visualizer.feed(real) {
             (self.on_levels)(levels);
@@ -324,7 +341,7 @@ impl Sink for CaptureSink {
             cb(frame_rms_db(real));
         }
 
-        self.process_vad_frame(chunk.samples, chunk.valid_frames);
+        self.process_vad_frame(full_frame, chunk.valid_frames);
     }
 }
 

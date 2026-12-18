@@ -641,6 +641,12 @@ pub struct AppSettings {
     pub remote_asr_profiles: Vec<RemoteAsrProfile>,
     #[serde(default = "default_remote_asr_api_keys")]
     pub remote_asr_api_keys: SecretMap,
+    /// Microphone input gain in dB (0.0..=24.0), applied before overlay meter, monitor, and VAD/ASR.
+    #[serde(default)]
+    pub mic_input_gain_db: f32,
+    /// Monitor output volume offset in dB (-24.0..=24.0), applied only to live monitor playback.
+    #[serde(default)]
+    pub monitor_volume_db: f32,
 }
 
 fn default_model() -> String {
@@ -1215,6 +1221,8 @@ pub fn get_default_settings() -> AppSettings {
         floating_button_size: default_floating_button_size(),
         remote_asr_profiles: default_remote_asr_profiles(),
         remote_asr_api_keys: default_remote_asr_api_keys(),
+        mic_input_gain_db: 0.0,
+        monitor_volume_db: 0.0,
     }
 }
 

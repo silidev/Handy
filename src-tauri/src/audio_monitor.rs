@@ -3,17 +3,73 @@
 
 use crate::audio_toolkit::audio::output_device_name;
 use crate::audio_toolkit::constants;
+use crate::managers::audio::AudioRecordingManager;
 use crate::settings;
 use log::{debug, error, warn};
 use rodio::cpal::traits::HostTrait;
 use rodio::{ChannelCount, DeviceSinkBuilder, Sample, SampleRate, Source};
 use std::collections::VecDeque;
 use std::num::NonZero;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::Duration;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
+
+pub const MIN_MIC_INPUT_GAIN_DB: f32 = 0.0;
+pub const MAX_MIC_INPUT_GAIN_DB: f32 = 24.0;
+pub const MIN_MONITOR_VOLUME_DB: f32 = -24.0;
+pub const MAX_MONITOR_VOLUME_DB: f32 = 24.0;
+
+static MIC_INPUT_GAIN_LINEAR: AtomicU32 = AtomicU32::new(1.0_f32.to_bits());
+static MONITOR_GAIN_LINEAR: AtomicU32 = AtomicU32::new(1.0_f32.to_bits());
+
+pub fn db_to_linear(db: f32) -> f32 {
+    if !db.is_finite() {
+        return 1.0;
+    }
+    10.0_f32.powf(db / 20.0)
+}
+
+pub fn clamp_mic_input_gain_db(db: f32) -> f32 {
+    if !db.is_finite() {
+        return 0.0;
+    }
+    db.clamp(MIN_MIC_INPUT_GAIN_DB, MAX_MIC_INPUT_GAIN_DB)
+}
+
+pub fn clamp_monitor_volume_db(db: f32) -> f32 {
+    if !db.is_finite() {
+        return 0.0;
+    }
+    db.clamp(MIN_MONITOR_VOLUME_DB, MAX_MONITOR_VOLUME_DB)
+}
+
+pub fn set_mic_input_gain_db(db: f32) -> f32 {
+    let clamped = clamp_mic_input_gain_db(db);
+    MIC_INPUT_GAIN_LINEAR.store(db_to_linear(clamped).to_bits(), Ordering::Release);
+    clamped
+}
+
+pub fn set_monitor_volume_db(db: f32) -> f32 {
+    let clamped = clamp_monitor_volume_db(db);
+    MONITOR_GAIN_LINEAR.store(db_to_linear(clamped).to_bits(), Ordering::Release);
+    clamped
+}
+
+pub fn mic_input_gain_linear() -> f32 {
+    f32::from_bits(MIC_INPUT_GAIN_LINEAR.load(Ordering::Acquire))
+}
+
+pub fn monitor_gain_linear() -> f32 {
+    f32::from_bits(MONITOR_GAIN_LINEAR.load(Ordering::Acquire))
+}
+
+pub fn init_gains_from_settings(app: &AppHandle) {
+    let s = settings::get_settings(app);
+    set_mic_input_gain_db(s.mic_input_gain_db);
+    set_monitor_volume_db(s.monitor_volume_db);
+}
 
 const CHANNEL_CAPACITY: usize = 32;
 const MAX_BUFFER_SAMPLES: usize = (constants::WHISPER_SAMPLE_RATE as usize) / 5; // 200 ms
@@ -54,7 +110,9 @@ impl Iterator for LiveMonitorSource {
                 self.buffer.drain(..drop_count);
             }
         }
-        Some(self.buffer.pop_front().unwrap_or(0.0))
+        let sample = self.buffer.pop_front().unwrap_or(0.0);
+        let gain = monitor_gain_linear();
+        Some((sample * gain).clamp(-1.0, 1.0))
     }
 }
 
@@ -100,6 +158,12 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) {
             handle.stop.store(true, Ordering::Release);
         }
         debug!("Monitor mode disabled");
+        drop(guard);
+        if let Some(rm) = app.try_state::<Arc<AudioRecordingManager>>() {
+            if rm.is_recording() {
+                rm.apply_mute();
+            }
+        }
         return;
     }
 
@@ -116,6 +180,10 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) {
     *guard = Some(MonitorHandle { tx, stop });
     MONITOR_ENABLED.store(true, Ordering::Release);
     debug!("Monitor mode enabled");
+    drop(guard);
+    if let Some(rm) = app.try_state::<Arc<AudioRecordingManager>>() {
+        rm.remove_mute();
+    }
 
     thread::spawn(move || {
         if let Err(err) = run_monitor_thread(selected_device, rx, stop_thread.clone()) {
@@ -165,4 +233,25 @@ fn run_monitor_thread(
         thread::sleep(Duration::from_millis(50));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn db_to_linear_expected_values() {
+        assert!((db_to_linear(0.0) - 1.0).abs() < 1e-5);
+        assert!((db_to_linear(6.0206) - 2.0).abs() < 1e-3);
+        assert!((db_to_linear(-6.0206) - 0.5).abs() < 1e-3);
+        assert!((db_to_linear(20.0) - 10.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn gain_clamping_respects_bounds() {
+        assert_eq!(clamp_mic_input_gain_db(-5.0), 0.0);
+        assert_eq!(clamp_mic_input_gain_db(40.0), 24.0);
+        assert_eq!(clamp_monitor_volume_db(-40.0), -24.0);
+        assert_eq!(clamp_monitor_volume_db(40.0), 24.0);
+    }
 }

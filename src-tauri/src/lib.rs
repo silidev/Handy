@@ -39,6 +39,7 @@ mod transcription_hook;
 mod tray;
 mod tray_i18n;
 mod utils;
+mod volume_popup;
 pub mod webkit_renderer;
 #[cfg(target_os = "windows")]
 mod win_key_guard;
@@ -372,6 +373,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             "toggle_monitor_mode" => {
                 tray::toggle_monitor_mode(app);
             }
+            "open_volume_popup" => {
+                volume_popup::show_volume_popup(app);
+            }
             "unload_model" => {
                 let transcription_manager = app.state::<Arc<TranscriptionManager>>();
                 if !transcription_manager.is_model_loaded() {
@@ -450,6 +454,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             tray::update_tray_menu(&app_handle_for_listener);
         });
     }
+
+    // Apply persisted microphone input gain & monitor output volume
+    audio_monitor::init_gains_from_settings(app_handle);
 
     // Apply the autostart preference (SMAppService login item on macOS 13+,
     // tauri-plugin-autostart elsewhere)
@@ -928,6 +935,10 @@ pub fn run(cli_args: CliArgs) {
             notices::get_active_notices,
             notices::dismiss_notice,
             notices::dismiss_overlay_notice,
+            volume_popup::get_volume_settings,
+            volume_popup::set_mic_input_gain_db,
+            volume_popup::set_monitor_volume_db,
+            volume_popup::close_volume_popup,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,

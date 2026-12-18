@@ -705,6 +705,18 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
         inputs.monitor_mode,
         None::<&str>,
     )?;
+    let volume_controls_label = if strings.volume_controls.is_empty() {
+        get_tray_translations(Some("en".to_string())).volume_controls
+    } else {
+        strings.volume_controls.clone()
+    };
+    let volume_controls_i = MenuItem::with_id(
+        app,
+        "open_volume_popup",
+        &volume_controls_label,
+        true,
+        None::<&str>,
+    )?;
     let quit_i = MenuItem::with_id(app, "quit", &strings.quit, true, quit_accelerator)?;
     let separator = || PredefinedMenuItem::separator(app);
 
@@ -719,6 +731,7 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &separator()?,
                 &copy_last_transcript_i,
                 &monitor_mode_i,
+                &volume_controls_i,
                 &separator()?,
                 &settings_i,
                 &check_updates_i,
@@ -759,6 +772,7 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &separator()?,
                 &copy_last_transcript_i,
                 &monitor_mode_i,
+                &volume_controls_i,
                 &separator()?,
                 &model_submenu,
                 &unload_model_i,
@@ -769,9 +783,9 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &quit_i,
             ],
         )?;
-        // Right below the model submenu: version, separator, copy, monitor, separator, model.
+        // Right below the model submenu: version, separator, copy, monitor, volume, separator, model.
         if let Some(language) = &inputs.language {
-            menu.insert(&language_submenu(app, &strings, language)?, 6)?;
+            menu.insert(&language_submenu(app, &strings, language)?, 7)?;
         }
         menu
     };
