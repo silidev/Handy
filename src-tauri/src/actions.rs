@@ -1230,6 +1230,29 @@ impl ShortcutAction for FinishOnSpaceAction {
     }
 }
 
+// Send Normal Space Action (for Shift+Space while recording)
+struct SendNormalSpaceAction;
+
+impl ShortcutAction for SendNormalSpaceAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        let app_clone = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            use enigo::{Direction, Key, Keyboard};
+            if let Some(enigo_state) = app_clone.try_state::<crate::input::EnigoState>() {
+                if let Ok(mut enigo) = enigo_state.0.lock() {
+                    if let Err(e) = enigo.key(Key::Unicode(' '), Direction::Click) {
+                        log::warn!("Failed to send normal space on Shift+Space: {}", e);
+                    }
+                }
+            }
+        });
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        // Nothing to do on stop
+    }
+}
+
 static SUBMIT_MODIFIERS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 fn submit_modifiers_for_binding(binding_id: &str) -> u8 {
@@ -1307,6 +1330,14 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "send_partial".to_string(),
         Arc::new(SendPartialAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "send_partial_space".to_string(),
+        Arc::new(SendPartialAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "send_normal_space".to_string(),
+        Arc::new(SendNormalSpaceAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "finish_and_submit".to_string(),

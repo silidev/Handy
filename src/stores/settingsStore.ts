@@ -193,6 +193,8 @@ const settingUpdaters: {
     commands.changeFloatingButtonOpacitySetting(value as number),
   floating_button_size: (value) =>
     commands.changeFloatingButtonSizeSetting(value as number),
+  send_partial_on_space: (value) =>
+    commands.changeSendPartialOnSpaceSetting(value as boolean),
   vad_enabled: (value) => commands.changeVadEnabledSetting(value as boolean),
   noise_gate_threshold_db: (value) =>
     commands.changeNoiseGateThresholdDbSetting((value as number | null) ?? null),

@@ -626,6 +626,8 @@ pub struct AudioRecordingManager {
     had_partial_send: Arc<AtomicBool>,
     /// True while mid-recording capture is paused.
     paused: Arc<AtomicBool>,
+    /// Shared live noise gate threshold (dBFS) updated from settings or overlay.
+    noise_gate_threshold_db: Arc<Mutex<Option<f32>>>,
     /// Lightweight capture stream for the Settings live mic level meter (idle only).
     mic_monitor: Arc<Mutex<Option<Recorder<MonitorSink>>>>,
 }
@@ -674,6 +676,7 @@ impl AudioRecordingManager {
             active_paused_samples: Arc::new(Mutex::new(None)),
             had_partial_send: Arc::new(AtomicBool::new(false)),
             paused: Arc::new(AtomicBool::new(false)),
+            noise_gate_threshold_db: Arc::new(Mutex::new(settings.noise_gate_threshold_db)),
             mic_monitor: Arc::new(Mutex::new(None)),
         };
 
@@ -1193,6 +1196,7 @@ impl AudioRecordingManager {
 
             let (ready_tx, receiver) = mpsc::channel();
             let noise_gate_db = get_settings(&self.app_handle).noise_gate_threshold_db;
+            *self.noise_gate_threshold_db.lock().unwrap() = noise_gate_db;
             let mic_level_cb = {
                 let app_handle = self.app_handle.clone();
                 let last_emit = Mutex::new(Instant::now() - Duration::from_millis(50));
@@ -1212,7 +1216,7 @@ impl AudioRecordingManager {
                 Arc::clone(&self.on_audio),
                 ready_tx,
             )
-            .with_noise_gate(noise_gate_db)
+            .with_noise_gate(Arc::clone(&self.noise_gate_threshold_db))
             .with_mic_level(mic_level_cb)
             .with_paused(Arc::clone(&self.paused));
             let sample_buffer = sink.sample_buffer();
@@ -1399,6 +1403,10 @@ impl AudioRecordingManager {
 
     pub fn is_paused(&self) -> bool {
         self.paused.load(Ordering::Acquire)
+    }
+
+    pub fn set_noise_gate_threshold_db(&self, threshold_db: Option<f32>) {
+        *self.noise_gate_threshold_db.lock().unwrap() = threshold_db;
     }
 
     pub fn set_paused(&self, paused: bool) {

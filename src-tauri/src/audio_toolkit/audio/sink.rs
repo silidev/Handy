@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc, Arc, Mutex,
@@ -142,7 +143,9 @@ impl SampleBuffer {
 }
 
 /// Hangover tail (ms) for the amplitude noise gate so word endings aren't clipped.
-const NOISE_GATE_HANGOVER_MS: u64 = 150;
+const NOISE_GATE_HANGOVER_MS: u64 = 500;
+/// Pre-roll buffer (ms) before the noise gate opens so word starts aren't clipped.
+const NOISE_GATE_PRE_ROLL_MS: u64 = 500;
 
 /// One recording's consumer of 16 kHz mono audio from handy-recorder. Runs on
 /// the recorder's delivery thread, never the real-time audio thread, so it
@@ -154,9 +157,12 @@ pub struct CaptureSink {
     on_levels: LevelCallback,
     on_audio: AudioFrameCallback,
     on_mic_level: Option<MicLevelCallback>,
-    noise_gate_threshold_db: Option<f32>,
+    noise_gate_threshold_db: Arc<Mutex<Option<f32>>>,
     gate_hangover_frames: usize,
     gate_hangover_counter: usize,
+    gate_pre_roll_frames: usize,
+    gate_pre_roll: VecDeque<Vec<f32>>,
+    gate_was_open: bool,
     zero_frame: Vec<f32>,
     paused: Arc<AtomicBool>,
     /// Signalled on the first chunk: the device is delivering audio. Silence
@@ -200,9 +206,12 @@ impl CaptureSink {
             on_levels,
             on_audio,
             on_mic_level: None,
-            noise_gate_threshold_db: None,
+            noise_gate_threshold_db: Arc::new(Mutex::new(None)),
             gate_hangover_frames: frames_for_duration_ms(NOISE_GATE_HANGOVER_MS, frame_samples),
             gate_hangover_counter: 0,
+            gate_pre_roll_frames: frames_for_duration_ms(NOISE_GATE_PRE_ROLL_MS, frame_samples),
+            gate_pre_roll: VecDeque::new(),
+            gate_was_open: false,
             zero_frame: vec![0.0; frame_samples],
             paused: Arc::new(AtomicBool::new(false)),
             ready: Some(ready),
@@ -212,8 +221,8 @@ impl CaptureSink {
         }
     }
 
-    /// Configures an optional RMS dBFS noise gate evaluated before VAD/emission.
-    pub fn with_noise_gate(mut self, threshold_db: Option<f32>) -> Self {
+    /// Configures an optional shared RMS dBFS noise gate evaluated before VAD/emission.
+    pub fn with_noise_gate(mut self, threshold_db: Arc<Mutex<Option<f32>>>) -> Self {
         self.noise_gate_threshold_db = threshold_db;
         self
     }
@@ -285,6 +294,30 @@ impl CaptureSink {
         samples.push(frame, is_voiced);
         on_audio(frame);
     }
+
+    fn process_vad_frame(&mut self, full_frame: &[f32], valid_len: usize) {
+        if self.policy == VadPolicy::Disabled {
+            Self::emit(&self.samples, &self.on_audio, &full_frame[..valid_len], true);
+            return;
+        }
+
+        // The detector needs whole frames, so the final chunk goes in with its
+        // zero padding; at most one frame of silence reaches the recording.
+        match self
+            .vad
+            .detector
+            .push_frame(full_frame)
+            .unwrap_or(VadFrame::Speech(full_frame))
+        {
+            VadFrame::Speech(frame) => {
+                Self::emit(&self.samples, &self.on_audio, frame, false);
+                if self.vad.detector.is_last_frame_voiced() {
+                    self.samples.mark_voiced();
+                }
+            }
+            VadFrame::Noise => {}
+        }
+    }
 }
 
 impl Sink for CaptureSink {
@@ -300,6 +333,9 @@ impl Sink for CaptureSink {
             if self.policy != VadPolicy::Disabled {
                 let _ = self.vad.detector.push_frame(&self.zero_frame);
             }
+            self.gate_pre_roll.clear();
+            self.gate_was_open = false;
+            self.gate_hangover_counter = 0;
             let real = &chunk.samples[..chunk.valid_frames];
             self.paused_samples.push(real, true);
             return;
@@ -316,7 +352,11 @@ impl Sink for CaptureSink {
             cb(rms_db);
         }
 
-        let gate_open = match self.noise_gate_threshold_db {
+        let threshold_db = *self
+            .noise_gate_threshold_db
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let gate_open = match threshold_db {
             Some(thresh) => {
                 if rms_db >= thresh {
                     self.gate_hangover_counter = self.gate_hangover_frames;
@@ -332,33 +372,28 @@ impl Sink for CaptureSink {
         };
 
         if !gate_open {
+            self.gate_was_open = false;
+            if self.gate_pre_roll_frames > 0 {
+                if self.gate_pre_roll.len() >= self.gate_pre_roll_frames {
+                    self.gate_pre_roll.pop_front();
+                }
+                self.gate_pre_roll.push_back(chunk.samples.to_vec());
+            }
             if self.policy != VadPolicy::Disabled {
                 let _ = self.vad.detector.push_frame(&self.zero_frame);
             }
             return;
         }
 
-        if self.policy == VadPolicy::Disabled {
-            Self::emit(&self.samples, &self.on_audio, real, true);
-            return;
+        if !self.gate_was_open {
+            self.gate_was_open = true;
+            while let Some(pre) = self.gate_pre_roll.pop_front() {
+                let len = pre.len();
+                self.process_vad_frame(&pre, len);
+            }
         }
 
-        // The detector needs whole frames, so the final chunk goes in with its
-        // zero padding; at most one frame of silence reaches the recording.
-        match self
-            .vad
-            .detector
-            .push_frame(chunk.samples)
-            .unwrap_or(VadFrame::Speech(chunk.samples))
-        {
-            VadFrame::Speech(frame) => {
-                Self::emit(&self.samples, &self.on_audio, frame, false);
-                if self.vad.detector.is_last_frame_voiced() {
-                    self.samples.mark_voiced();
-                }
-            }
-            VadFrame::Noise => {}
-        }
+        self.process_vad_frame(chunk.samples, chunk.valid_frames);
     }
 }
 

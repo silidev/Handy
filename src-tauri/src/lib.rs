@@ -758,6 +758,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_overlay_opacity_setting,
             shortcut::change_floating_button_opacity_setting,
             shortcut::change_floating_button_size_setting,
+            shortcut::change_send_partial_on_space_setting,
             shortcut::change_debug_mode_setting,
             shortcut::change_word_correction_threshold_setting,
             shortcut::change_extra_recording_buffer_setting,

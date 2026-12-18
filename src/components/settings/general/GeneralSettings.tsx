@@ -5,6 +5,7 @@ import { MicrophoneSelector } from "../MicrophoneSelector";
 import { ChannelSelector } from "../ChannelSelector";
 import { NoiseGateSlider } from "../NoiseGateSlider";
 import { ShortcutInput } from "../ShortcutInput";
+import { SendPartialOnSpace } from "../SendPartialOnSpace";
 import { SettingsGroup } from "../../ui/SettingsGroup";
 import { OutputDeviceSelector } from "../OutputDeviceSelector";
 import { AudioFeedback } from "../AudioFeedback";
@@ -31,6 +32,9 @@ export const GeneralSettings: React.FC = () => {
         {/* Recording-only dynamic shortcuts remain hidden on Linux because of dynamic shortcut instability. */}
         {!isLinux && (
           <ShortcutInput shortcutId="finish_and_submit" grouped={true} />
+        )}
+        {!isLinux && (
+          <SendPartialOnSpace descriptionMode="tooltip" grouped={true} />
         )}
       </SettingsGroup>
       <SettingsGroup title={t("settings.languages.title")}>

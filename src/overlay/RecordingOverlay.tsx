@@ -28,9 +28,13 @@ type OverlayState =
 const isNoticeState = (state: OverlayState) =>
   state === "notice" || state === "live_notice";
 
-// Number of reactive bars in the waveform (the simple, smoothed style shared by
-// every overlay form). Mic levels arrive as 16 FFT buckets; we take the first N.
-const WAVE_BARS = 9;
+// Number of reactive bars in the waveform (kept for reference).
+const DB_MIN = -60;
+const DB_MAX = -10;
+const METER_MAX = 0;
+
+const dbToMeterPercent = (db: number): number =>
+  Math.max(0, Math.min(100, ((db - DB_MIN) / (METER_MAX - DB_MIN)) * 100));
 
 // Only call out a model load in the Live preview once it has run this long.
 // Warm loads finish in well under this (~0.2s on Apple Silicon, ~1.5s on a
@@ -63,7 +67,9 @@ const RecordingOverlay: React.FC = () => {
   // Latched per Live session: once the loading notice has opened the panel, keep
   // it open after the load so it doesn't collapse and reopen when text arrives.
   const [loadNoticeShown, setLoadNoticeShown] = useState(false);
-  const [levels, setLevels] = useState<number[]>(Array(WAVE_BARS).fill(0));
+  const [levelDb, setLevelDb] = useState<number>(DB_MIN);
+  const [peakDb, setPeakDb] = useState<number>(DB_MIN);
+  const [thresholdDb, setThresholdDb] = useState<number | null>(null);
   const [streamText, setStreamText] = useState<StreamTextEvent>({
     committed: "",
     tentative: "",
@@ -87,8 +93,6 @@ const RecordingOverlay: React.FC = () => {
   const [isPaused, setIsPaused] = useState(false);
   const noticeProbeRef = useRef<HTMLSpanElement>(null);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout>>();
-
-  const smoothedLevelsRef = useRef<number[]>(Array(16).fill(0));
   // Live-text scroll-back: the text region "sticks" to the newest line while the
   // user is at the bottom; if they scroll up to read history, auto-follow pauses
   // until they scroll back down.
@@ -114,8 +118,8 @@ const RecordingOverlay: React.FC = () => {
           setCaptureReady(false);
           setPendingPartials(0);
           setIsPaused(false);
-          smoothedLevelsRef.current = Array(16).fill(0);
-          setLevels(Array(WAVE_BARS).fill(0));
+          setLevelDb(DB_MIN);
+          setPeakDb(DB_MIN);
           setStreamText({ committed: "", tentative: "" });
         }
 
@@ -132,6 +136,7 @@ const RecordingOverlay: React.FC = () => {
             if (typeof rawOpacity === "number" && Number.isFinite(rawOpacity)) {
               setPillOpacity(Math.min(1, Math.max(0, rawOpacity)));
             }
+            setThresholdDb(settings.data.noise_gate_threshold_db ?? null);
           }
         } catch {
           // Keep the previous/default placement if settings can't be read.
@@ -171,17 +176,17 @@ const RecordingOverlay: React.FC = () => {
         setIsPaused(Boolean(event.payload));
       });
 
-      const unlistenLevel = await listen<number[]>("mic-level", (event) => {
-        const newLevels = event.payload as number[];
-        // Exponential smoothing across the 16 buckets, then take the first N
-        // bars for the shared waveform.
-        const smoothed = smoothedLevelsRef.current.map((prev, i) => {
-          const target = newLevels[i] || 0;
-          return prev * 0.7 + target * 0.3;
-        });
-        smoothedLevelsRef.current = smoothed;
-        setLevels(smoothed.slice(0, WAVE_BARS));
-      });
+      const unlistenLevel = await listen<number | number[]>(
+        "mic-level",
+        (event) => {
+          if (typeof event.payload !== "number") return;
+          const clamped = Math.max(DB_MIN, Math.min(METER_MAX, event.payload));
+          setLevelDb(clamped);
+          setPeakDb((prev) =>
+            clamped > prev ? clamped : prev * 0.92 + clamped * 0.08,
+          );
+        },
+      );
 
       const unlistenStream = await events.streamTextEvent.listen((event) => {
         setStreamText(event.payload);
@@ -304,17 +309,62 @@ const RecordingOverlay: React.FC = () => {
     ? t("overlay.loadingModel")
     : t("overlay.transcribing");
 
+  const sliderValue = thresholdDb ?? DB_MIN;
+  const gateEnabled = thresholdDb !== null;
+  const levelPercent = dbToMeterPercent(levelDb);
+  const peakPercent = dbToMeterPercent(peakDb);
+  const thresholdPercent = dbToMeterPercent(sliderValue);
+  const passesGate = !gateEnabled || levelDb >= thresholdDb;
+
+  const handleThresholdChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = Number(e.target.value);
+    const next = val <= DB_MIN ? null : val;
+    setThresholdDb(next);
+    commands.changeNoiseGateThresholdDbSetting(next).catch(() => {});
+  };
+
   // ---- Shared building blocks (one visual language for every overlay form) ----
-  const waveform = (
-    <div className={`swave ${captureReady ? "ready" : "arming"}`}>
-      {levels.map((v, i) => (
-        <i
-          key={i}
-          style={{
-            height: `${Math.max(6, Math.min(36, 6 + Math.pow(v, 0.7) * 30))}px`,
-          }}
+  const meter = (
+    <div
+      className={`smeter ${captureReady ? "ready" : "arming"}`}
+      title={
+        gateEnabled
+          ? `${Math.round(levelDb)} dB / ${Math.round(thresholdDb)} dB`
+          : `${Math.round(levelDb)} dB`
+      }
+    >
+      <div className="smeter-track">
+        <span className="smeter-cap start" aria-hidden="true" />
+        <span className="smeter-cap end" aria-hidden="true" />
+        <div
+          className={`smeter-fill ${passesGate ? "pass" : "gated"}`}
+          style={{ width: `${captureReady ? levelPercent : 0}%` }}
         />
-      ))}
+        <div
+          className="smeter-peak"
+          style={{ left: `calc(${captureReady ? peakPercent : 0}% - 1px)` }}
+        />
+        <div
+          className={`smeter-thresh ${gateEnabled ? "on" : "off"}`}
+          style={{ left: `calc(${thresholdPercent}% - 1px)` }}
+        />
+      </div>
+      <div
+        className={`smeter-thumb ${gateEnabled ? "on" : "off"}`}
+        style={{ left: `${thresholdPercent}%` }}
+        aria-hidden="true"
+      />
+      <input
+        type="range"
+        min={DB_MIN}
+        max={DB_MAX}
+        step={1}
+        value={sliderValue}
+        onChange={handleThresholdChange}
+        aria-label={t("settings.sound.noiseGate.title")}
+        className="smeter-range"
+        style={{ width: `${dbToMeterPercent(DB_MAX)}%` }}
+      />
     </div>
   );
 
@@ -429,7 +479,7 @@ const RecordingOverlay: React.FC = () => {
       {isPaused ? (
         <span className="spaused-label">{t("overlay.paused")}</span>
       ) : (
-        waveform
+        meter
       )}
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
@@ -477,7 +527,7 @@ const RecordingOverlay: React.FC = () => {
 
   const handleStageMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0 || shownNotice) return;
-    if ((e.target as HTMLElement).closest("button")) return;
+    if ((e.target as HTMLElement).closest("button, input")) return;
     getCurrentWindow()
       .startDragging()
       .catch(() => {});
