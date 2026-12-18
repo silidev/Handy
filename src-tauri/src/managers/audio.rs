@@ -452,6 +452,21 @@ pub fn create_detector(
     })
 }
 
+/// Returns `true` if `detector` scores at least one whole frame in `samples`
+/// above [`SILERO_VAD_THRESHOLD`].
+fn has_speech_above_threshold(
+    detector: &mut dyn SpeechScorer,
+    samples: &[f32],
+) -> anyhow::Result<bool> {
+    let frame_samples = detector.frame_samples();
+    if frame_samples == 0 || samples.len() < frame_samples {
+        return Ok(false);
+    }
+    let whole_len = (samples.len() / frame_samples) * frame_samples;
+    let probs = detector.score(&samples[..whole_len])?;
+    Ok(probs.iter().any(|&p| p > SILERO_VAD_THRESHOLD))
+}
+
 /// A detector for `backend` with a recording's smoothing (pre-roll, onset,
 /// offline hangover): what keeps speech in a recording, and what cuts the
 /// silence out of other audio the same way.
@@ -1433,19 +1448,21 @@ impl AudioRecordingManager {
             .map(SampleBuffer::drain)
             .unwrap_or_default();
         if !samples.is_empty() {
-            Self::save_untranscribed_history(
-                &self.app_handle,
-                Self::pad_short_samples(samples),
-                "pause",
-            );
+            Self::save_untranscribed_history(&self.app_handle, samples, "pause");
         }
     }
 
     fn save_untranscribed_history(app: &tauri::AppHandle, samples: Vec<f32>, suffix: &str) {
-        if samples.is_empty() {
+        if samples.len() < WHISPER_SAMPLE_RATE {
+            debug!(
+                "Skipping untranscribed {} history: clip shorter than 1s ({} samples)",
+                suffix,
+                samples.len()
+            );
             return;
         }
         let app_handle = app.clone();
+        let suffix = suffix.to_string();
         let file_name = format!(
             "handy-{}-{}.wav",
             chrono::Utc::now().timestamp_millis(),
@@ -1459,13 +1476,47 @@ impl AudioRecordingManager {
             let wav_path = hm.recordings_dir().join(&file_name);
             let sample_count = samples.len();
             let wav_path_for_save = wav_path.clone();
-            let saved = tauri::async_runtime::spawn_blocking(move || {
-                crate::audio_toolkit::save_wav_file(&wav_path_for_save, &samples)
+            let app_handle_for_vad = app_handle.clone();
+            let saved = tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<bool> {
+                let should_save = match create_detector(VadBackend::Silero, &app_handle_for_vad) {
+                    Ok(mut detector) => {
+                        match has_speech_above_threshold(detector.as_mut(), &samples) {
+                            Ok(has_speech) => {
+                                if !has_speech {
+                                    debug!(
+                                        "Skipping untranscribed {} history ({} samples): no speech detected by Silero",
+                                        suffix,
+                                        samples.len()
+                                    );
+                                }
+                                has_speech
+                            }
+                            Err(err) => {
+                                warn!("Silero speech check failed for untranscribed audio: {err}");
+                                true
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        warn!(
+                            "Failed to initialize Silero VAD for untranscribed audio check: {err}"
+                        );
+                        true
+                    }
+                };
+                if !should_save {
+                    return Ok(false);
+                }
+                crate::audio_toolkit::save_wav_file(&wav_path_for_save, &samples)?;
+                Ok(true)
             })
             .await;
 
             let ok = match saved {
-                Ok(Ok(())) => crate::audio_toolkit::verify_wav_file(&wav_path, sample_count).is_ok(),
+                Ok(Ok(true)) => {
+                    crate::audio_toolkit::verify_wav_file(&wav_path, sample_count).is_ok()
+                }
+                Ok(Ok(false)) => return,
                 _ => false,
             };
             if ok {
@@ -1656,11 +1707,7 @@ impl AudioRecordingManager {
                 if let Some(microphone) = self.recorder.lock().unwrap().as_ref() {
                     let samples = self.collect_recording(microphone);
                     if !samples.is_empty() {
-                        Self::save_untranscribed_history(
-                            &self.app_handle,
-                            Self::pad_short_samples(samples),
-                            "cancel",
-                        );
+                        Self::save_untranscribed_history(&self.app_handle, samples, "cancel");
                     }
                 }
 
@@ -1773,5 +1820,47 @@ mod tests {
     fn microphone_config_takes_the_headset_only_in_airpods_mode() {
         assert!(!microphone_config(None, None, false, 480).take_headset);
         assert!(microphone_config(None, None, true, 480).take_headset);
+    }
+
+    struct MockSpeechScorer {
+        frame_samples: usize,
+        probs: Vec<f32>,
+    }
+
+    impl crate::audio_toolkit::VoiceActivityDetector for MockSpeechScorer {
+        fn push_frame<'a>(
+            &'a mut self,
+            frame: &'a [f32],
+        ) -> anyhow::Result<crate::audio_toolkit::vad::VadFrame<'a>> {
+            Ok(crate::audio_toolkit::vad::VadFrame::Speech(frame))
+        }
+
+        fn frame_samples(&self) -> usize {
+            self.frame_samples
+        }
+    }
+
+    impl SpeechScorer for MockSpeechScorer {
+        fn score(&mut self, frames: &[f32]) -> anyhow::Result<Vec<f32>> {
+            assert_eq!(frames.len() % self.frame_samples, 0);
+            Ok(self.probs.clone())
+        }
+    }
+
+    #[test]
+    fn has_speech_above_threshold_detects_speech_and_ignores_silence() {
+        let mut silent = MockSpeechScorer {
+            frame_samples: 512,
+            probs: vec![0.0, SILERO_VAD_THRESHOLD],
+        };
+        assert!(!has_speech_above_threshold(&mut silent, &vec![0.0; 1025]).unwrap());
+
+        let mut voiced = MockSpeechScorer {
+            frame_samples: 512,
+            probs: vec![0.1, SILERO_VAD_THRESHOLD + 0.05],
+        };
+        assert!(has_speech_above_threshold(&mut voiced, &vec![0.0; 1025]).unwrap());
+
+        assert!(!has_speech_above_threshold(&mut voiced, &vec![0.0; 511]).unwrap());
     }
 }
