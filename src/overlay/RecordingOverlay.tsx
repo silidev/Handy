@@ -517,6 +517,12 @@ const RecordingOverlay: React.FC = () => {
   const isListening =
     (!shownNotice && state === "recording") ||
     (!shownNotice && state === "streaming" && phase === "listening");
+  const gateBorderClass =
+    isListening && captureReady && !isPaused
+      ? passesGate
+        ? "gate-pass"
+        : "gate-cut"
+      : "";
 
   const handleStageClick = () => {
     if (shownNotice) {
@@ -584,7 +590,7 @@ const RecordingOverlay: React.FC = () => {
           key={session}
           className={`scard ${open ? "open" : ""} ${collapsed ? "working" : ""} ${
             isVisible ? "" : "leaving"
-          } ${noticeClass}`}
+          } ${noticeClass} ${gateBorderClass}`}
           style={liveNotice && !open ? { width: noticeWidth } : undefined}
         >
           <div className="stext">
@@ -653,7 +659,7 @@ const RecordingOverlay: React.FC = () => {
     >
       {noticeProbe}
       <div
-        className={`scard compact ${working && isVisible ? "cworking" : ""} ${noticeClass}`}
+        className={`scard compact ${working && isVisible ? "cworking" : ""} ${noticeClass} ${gateBorderClass}`}
         style={shownNotice ? { width: noticeWidth } : undefined}
       >
         {shownNotice

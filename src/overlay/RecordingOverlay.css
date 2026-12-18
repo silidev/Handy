@@ -206,6 +206,20 @@
 .scard.level-warning {
   --notice: var(--color-warning);
 }
+
+/* Instantaneous noise-gate indicator border (green = above threshold, red = gated). */
+.scard.gate-pass {
+  border-color: #22c55e;
+  box-shadow:
+    inset 0 0 0 3px #22c55e,
+    0 0 12px rgba(34, 197, 94, 0.5);
+}
+.scard.gate-cut {
+  border-color: #ef4444;
+  box-shadow:
+    inset 0 0 0 3px #ef4444,
+    0 0 12px rgba(239, 68, 68, 0.55);
+}
 .sbase.snotice {
   grid-template-columns: auto minmax(0, max-content);
   justify-content: center;

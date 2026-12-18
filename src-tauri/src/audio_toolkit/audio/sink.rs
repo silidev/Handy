@@ -142,8 +142,8 @@ impl SampleBuffer {
     }
 }
 
-/// Hangover tail (ms) for the amplitude noise gate so word endings aren't clipped.
-const NOISE_GATE_HANGOVER_MS: u64 = 500;
+/// Hangover tail (ms) for the amplitude noise gate so short pauses and word endings aren't clipped.
+const NOISE_GATE_HANGOVER_MS: u64 = 2000;
 /// Pre-roll buffer (ms) before the noise gate opens so word starts aren't clipped.
 const NOISE_GATE_PRE_ROLL_MS: u64 = 500;
 

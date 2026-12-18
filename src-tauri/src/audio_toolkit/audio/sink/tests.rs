@@ -205,3 +205,26 @@ fn noise_gate_drops_quiet_frames_and_passes_loud_frames() {
     assert_eq!(captured.samples, vec![0.5; FRAME]);
     assert!(captured.has_voiced);
 }
+
+#[test]
+fn noise_gate_hangover_holds_for_two_seconds() {
+    let mut h = harness(VadPolicy::Disabled);
+    h.sink = h.sink.with_noise_gate(Some(-30.0));
+
+    let hangover_frames = frames_for_duration_ms(NOISE_GATE_HANGOVER_MS, FRAME);
+    assert_eq!(NOISE_GATE_HANGOVER_MS, 2000);
+
+    // Trigger gate open with a loud frame.
+    h.sink.process_chunk(chunk(&[0.5; FRAME], FRAME));
+
+    // Quiet frames within the 2s hangover should still pass.
+    for _ in 0..hangover_frames {
+        h.sink.process_chunk(chunk(&[0.001; FRAME], FRAME));
+    }
+
+    // One more quiet frame after hangover expires should be dropped.
+    h.sink.process_chunk(chunk(&[0.001; FRAME], FRAME));
+
+    let captured = h.sink.finish();
+    assert_eq!(captured.samples.len(), (1 + hangover_frames) * FRAME);
+}
