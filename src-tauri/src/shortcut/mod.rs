@@ -62,8 +62,24 @@ pub fn init_shortcuts(app: &AppHandle) {
 
 /// Bindings that are only active while a recording is in progress and are
 /// registered/unregistered dynamically with the recording lifecycle.
+#[cfg(not(target_os = "linux"))]
+const WIN_ENTER_BINDINGS: &[(&str, &str)] = &[
+    ("finish_and_submit_win_enter", "super+enter"),
+    ("finish_and_submit_win_ctrl_enter", "ctrl+super+enter"),
+    ("finish_and_submit_win_shift_enter", "shift+super+enter"),
+    ("finish_and_submit_win_alt_enter", "alt+super+enter"),
+    ("finish_and_submit_win_ctrl_shift_enter", "ctrl+shift+super+enter"),
+    ("finish_and_submit_win_ctrl_alt_enter", "ctrl+alt+super+enter"),
+    ("finish_and_submit_win_shift_alt_enter", "shift+alt+super+enter"),
+    (
+        "finish_and_submit_win_ctrl_shift_alt_enter",
+        "ctrl+shift+alt+super+enter",
+    ),
+];
+
 pub(crate) fn is_recording_only_binding(id: &str) -> bool {
     matches!(id, "cancel" | "send_partial" | "finish_and_submit")
+        || id.starts_with("finish_and_submit_win_")
 }
 
 /// Whether the recording lifecycle currently wants the dynamic recording-only
@@ -77,6 +93,8 @@ static CANCEL_REQUESTED: AtomicBool = AtomicBool::new(false);
 static CANCEL_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
 #[cfg(not(target_os = "linux"))]
 static FINISH_AND_SUBMIT_REGISTERED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
+#[cfg(not(target_os = "linux"))]
+static WIN_ENTER_REGISTERED: std::sync::Mutex<[bool; 8]> = std::sync::Mutex::new([false; 8]);
 
 /// Register the cancel shortcut (called when recording starts)
 pub fn register_cancel_shortcut(app: &AppHandle) {
@@ -164,6 +182,28 @@ fn reconcile_cancel_shortcut(app: &AppHandle) {
             requested,
             &FINISH_AND_SUBMIT_REGISTERED,
         );
+        let mut win_enter_reg = WIN_ENTER_REGISTERED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        for (idx, (id, combo)) in WIN_ENTER_BINDINGS.iter().enumerate() {
+            if requested == win_enter_reg[idx] {
+                continue;
+            }
+            let binding = ShortcutBinding {
+                id: (*id).to_string(),
+                name: (*id).to_string(),
+                description: "Finish and submit with Win+Enter modifiers.".to_string(),
+                default_binding: (*combo).to_string(),
+                current_binding: (*combo).to_string(),
+            };
+            if requested {
+                if register_shortcut(app, binding).is_ok() {
+                    win_enter_reg[idx] = true;
+                }
+            } else if unregister_shortcut(app, binding).is_ok() {
+                win_enter_reg[idx] = false;
+            }
+        }
     }
 }
 

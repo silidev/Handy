@@ -927,6 +927,43 @@ pub fn send_enter_key(app_handle: &AppHandle) -> Result<(), String> {
     })
 }
 
+/// Sends an Enter/Return key press with the given modifier bitmask
+/// (`1 = Ctrl`, `2 = Shift`, `4 = Alt`), releasing Meta/Win first if held.
+pub fn send_enter_key_with_modifiers(app_handle: &AppHandle, modifiers: u8) -> Result<(), String> {
+    with_enigo(app_handle, move |enigo| {
+        let _ = enigo.key(Key::Meta, Direction::Release);
+        let ctrl = modifiers & 1 != 0;
+        let shift = modifiers & 2 != 0;
+        let alt = modifiers & 4 != 0;
+        if ctrl {
+            enigo
+                .key(Key::Control, Direction::Press)
+                .map_err(|e| format!("Failed to press Control key: {}", e))?;
+        }
+        if shift {
+            enigo
+                .key(Key::Shift, Direction::Press)
+                .map_err(|e| format!("Failed to press Shift key: {}", e))?;
+        }
+        if alt {
+            enigo
+                .key(Key::Alt, Direction::Press)
+                .map_err(|e| format!("Failed to press Alt key: {}", e))?;
+        }
+        let res = send_return_key(enigo, AutoSubmitKey::Enter);
+        if alt {
+            let _ = enigo.key(Key::Alt, Direction::Release);
+        }
+        if shift {
+            let _ = enigo.key(Key::Shift, Direction::Release);
+        }
+        if ctrl {
+            let _ = enigo.key(Key::Control, Direction::Release);
+        }
+        res
+    })
+}
+
 /// Pastes `text` into the focused app with optional per-call overrides.
 pub fn paste_with_options(
     text: String,

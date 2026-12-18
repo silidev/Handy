@@ -781,6 +781,11 @@ impl ShortcutAction for TranscribeAction {
 
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
         let force_auto_submit = shortcut_str == "finish_and_submit";
+        let submit_modifiers = if force_auto_submit {
+            SUBMIT_MODIFIERS.swap(0, std::sync::atomic::Ordering::AcqRel)
+        } else {
+            0
+        };
         let post_process = self.post_process;
         let cancel_generation = rm.cancel_generation();
         let session = RECORDING_SESSION.load(Ordering::SeqCst);
@@ -824,7 +829,9 @@ impl ShortcutAction for TranscribeAction {
                         if let Some(target) = target_window {
                             utils::restore_foreground_window(target);
                         }
-                        if let Err(err) = crate::clipboard::send_enter_key(&ah) {
+                        if let Err(err) =
+                            crate::clipboard::send_enter_key_with_modifiers(&ah, submit_modifiers)
+                        {
                             error!("Failed to send Enter after empty finish_and_submit: {}", err);
                         }
                     }
@@ -975,7 +982,12 @@ impl ShortcutAction for TranscribeAction {
                                     if let Some(target) = target_window {
                                         utils::restore_foreground_window(target);
                                     }
-                                    if let Err(err) = crate::clipboard::send_enter_key(&ah) {
+                                    if let Err(err) =
+                                        crate::clipboard::send_enter_key_with_modifiers(
+                                            &ah,
+                                            submit_modifiers,
+                                        )
+                                    {
                                         error!("Failed to send Enter after empty finish_and_submit: {}", err);
                                     }
                                 }
@@ -1006,12 +1018,26 @@ impl ShortcutAction for TranscribeAction {
                                             final_text,
                                             ah_clone.clone(),
                                             crate::clipboard::PasteOptions {
-                                                auto_submit_override: force_auto_submit
+                                                auto_submit_override: (force_auto_submit
+                                                    && submit_modifiers == 0)
                                                     .then_some(true),
                                                 append_trailing_space_override: None,
                                                 target_window,
                                             },
                                         );
+                                        if force_auto_submit
+                                            && submit_modifiers != 0
+                                            && matches!(paste_res, Ok(utils::PasteOutcome::Pasted))
+                                        {
+                                            if let Err(err) =
+                                                crate::clipboard::send_enter_key_with_modifiers(
+                                                    &ah_clone,
+                                                    submit_modifiers,
+                                                )
+                                            {
+                                                error!("Failed to send modified Enter after finish_and_submit: {}", err);
+                                            }
+                                        }
                                         let (outcome, notice) = match paste_res {
                                                 Ok(utils::PasteOutcome::Pasted) => {
                                                     debug!(
@@ -1204,11 +1230,30 @@ impl ShortcutAction for FinishOnSpaceAction {
     }
 }
 
+static SUBMIT_MODIFIERS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+fn submit_modifiers_for_binding(binding_id: &str) -> u8 {
+    match binding_id {
+        "finish_and_submit_win_ctrl_enter" => 1,
+        "finish_and_submit_win_shift_enter" => 2,
+        "finish_and_submit_win_ctrl_shift_enter" => 3,
+        "finish_and_submit_win_alt_enter" => 4,
+        "finish_and_submit_win_ctrl_alt_enter" => 5,
+        "finish_and_submit_win_shift_alt_enter" => 6,
+        "finish_and_submit_win_ctrl_shift_alt_enter" => 7,
+        _ => 0,
+    }
+}
+
 // Finish and Submit Action
 struct FinishAndSubmitAction;
 
 impl ShortcutAction for FinishAndSubmitAction {
-    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+    fn start(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+        SUBMIT_MODIFIERS.store(
+            submit_modifiers_for_binding(binding_id),
+            std::sync::atomic::Ordering::Release,
+        );
         if let Some(coordinator) = app.try_state::<crate::TranscriptionCoordinator>() {
             coordinator.finish_recording("finish_and_submit");
         }
@@ -1267,6 +1312,21 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         "finish_and_submit".to_string(),
         Arc::new(FinishAndSubmitAction) as Arc<dyn ShortcutAction>,
     );
+    for id in [
+        "finish_and_submit_win_enter",
+        "finish_and_submit_win_ctrl_enter",
+        "finish_and_submit_win_shift_enter",
+        "finish_and_submit_win_alt_enter",
+        "finish_and_submit_win_ctrl_shift_enter",
+        "finish_and_submit_win_ctrl_alt_enter",
+        "finish_and_submit_win_shift_alt_enter",
+        "finish_and_submit_win_ctrl_shift_alt_enter",
+    ] {
+        map.insert(
+            id.to_string(),
+            Arc::new(FinishAndSubmitAction) as Arc<dyn ShortcutAction>,
+        );
+    }
     map.insert(
         "test".to_string(),
         Arc::new(TestAction) as Arc<dyn ShortcutAction>,
