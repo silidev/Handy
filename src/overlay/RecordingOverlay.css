@@ -207,7 +207,7 @@
   --notice: var(--color-warning);
 }
 
-/* Instantaneous noise-gate indicator border (green = above threshold, red = gated). */
+/* Synchronized noise-gate indicator border (green = gate open / recording, red = gated). */
 .scard.gate-pass {
   border-color: #22c55e;
   box-shadow:

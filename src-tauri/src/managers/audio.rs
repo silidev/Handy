@@ -1209,6 +1209,12 @@ impl AudioRecordingManager {
                     }
                 })
             };
+            let gate_state_cb = {
+                let app_handle = self.app_handle.clone();
+                Arc::new(move |open: bool| {
+                    let _ = app_handle.emit("noise-gate-state", open);
+                })
+            };
             let sink = CaptureSink::new(
                 self.lend_vad()?,
                 vad_policy,
@@ -1218,6 +1224,7 @@ impl AudioRecordingManager {
             )
             .with_noise_gate(Arc::clone(&self.noise_gate_threshold_db))
             .with_mic_level(mic_level_cb)
+            .with_gate_state(gate_state_cb)
             .with_paused(Arc::clone(&self.paused));
             let sample_buffer = sink.sample_buffer();
             let paused_sample_buffer = sink.paused_sample_buffer();

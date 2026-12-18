@@ -69,6 +69,8 @@ impl CaptureVad {
 pub type LevelCallback = Arc<dyn Fn(Vec<f32>) + Send + Sync + 'static>;
 /// Receives RMS level in dBFS (-120.0..=0.0) for the live microphone meter.
 pub type MicLevelCallback = Arc<dyn Fn(f32) + Send + Sync + 'static>;
+/// Receives whether the noise gate is currently open (`true` = audio is being recorded).
+pub type GateStateCallback = Arc<dyn Fn(bool) + Send + Sync + 'static>;
 /// Receives each 16 kHz mono frame that passes the recording's VAD policy, in
 /// order. Used to feed live streaming transcription as audio arrives.
 pub type AudioFrameCallback = Arc<dyn Fn(&[f32]) + Send + Sync + 'static>;
@@ -157,6 +159,8 @@ pub struct CaptureSink {
     on_levels: LevelCallback,
     on_audio: AudioFrameCallback,
     on_mic_level: Option<MicLevelCallback>,
+    on_gate_state: Option<GateStateCallback>,
+    last_emitted_gate_open: Option<bool>,
     noise_gate_threshold_db: Arc<Mutex<Option<f32>>>,
     gate_hangover_frames: usize,
     gate_hangover_counter: usize,
@@ -206,6 +210,8 @@ impl CaptureSink {
             on_levels,
             on_audio,
             on_mic_level: None,
+            on_gate_state: None,
+            last_emitted_gate_open: None,
             noise_gate_threshold_db: Arc::new(Mutex::new(None)),
             gate_hangover_frames: frames_for_duration_ms(NOISE_GATE_HANGOVER_MS, frame_samples),
             gate_hangover_counter: 0,
@@ -230,6 +236,12 @@ impl CaptureSink {
     /// Configures an optional callback receiving each frame's RMS level in dBFS.
     pub fn with_mic_level(mut self, on_mic_level: MicLevelCallback) -> Self {
         self.on_mic_level = Some(on_mic_level);
+        self
+    }
+
+    /// Configures an optional callback notified whenever the noise gate opens or closes.
+    pub fn with_gate_state(mut self, on_gate_state: GateStateCallback) -> Self {
+        self.on_gate_state = Some(on_gate_state);
         self
     }
 
@@ -336,6 +348,7 @@ impl Sink for CaptureSink {
             self.gate_pre_roll.clear();
             self.gate_was_open = false;
             self.gate_hangover_counter = 0;
+            self.last_emitted_gate_open = None;
             let real = &chunk.samples[..chunk.valid_frames];
             self.paused_samples.push(real, true);
             return;
@@ -370,6 +383,13 @@ impl Sink for CaptureSink {
             }
             None => true,
         };
+
+        if self.last_emitted_gate_open != Some(gate_open) {
+            self.last_emitted_gate_open = Some(gate_open);
+            if let Some(cb) = &self.on_gate_state {
+                cb(gate_open);
+            }
+        }
 
         if !gate_open {
             self.gate_was_open = false;

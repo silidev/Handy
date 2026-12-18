@@ -228,3 +228,34 @@ fn noise_gate_hangover_holds_for_two_seconds() {
     let captured = h.sink.finish();
     assert_eq!(captured.samples.len(), (1 + hangover_frames) * FRAME);
 }
+
+#[test]
+fn noise_gate_state_callback_matches_hangover() {
+    let states = Arc::new(Mutex::new(Vec::new()));
+    let states_cb = Arc::clone(&states);
+    let mut h = harness(VadPolicy::Disabled);
+    h.sink = h
+        .sink
+        .with_noise_gate(Some(-30.0))
+        .with_gate_state(Arc::new(move |open| {
+            states_cb.lock().unwrap().push(open);
+        }));
+
+    let hangover_frames = frames_for_duration_ms(NOISE_GATE_HANGOVER_MS, FRAME);
+
+    // Starts quiet -> emits false once.
+    h.sink.process_chunk(chunk(&[0.001; FRAME], FRAME));
+    h.sink.process_chunk(chunk(&[0.001; FRAME], FRAME));
+    assert_eq!(*states.lock().unwrap(), vec![false]);
+
+    // Loud frame -> emits true once, stays true for the entire 2s hangover.
+    h.sink.process_chunk(chunk(&[0.5; FRAME], FRAME));
+    for _ in 0..hangover_frames {
+        h.sink.process_chunk(chunk(&[0.001; FRAME], FRAME));
+    }
+    assert_eq!(*states.lock().unwrap(), vec![false, true]);
+
+    // Quiet frame after hangover expires -> emits false.
+    h.sink.process_chunk(chunk(&[0.001; FRAME], FRAME));
+    assert_eq!(*states.lock().unwrap(), vec![false, true, false]);
+}

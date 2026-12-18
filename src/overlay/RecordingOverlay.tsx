@@ -70,6 +70,7 @@ const RecordingOverlay: React.FC = () => {
   const [levelDb, setLevelDb] = useState<number>(DB_MIN);
   const [peakDb, setPeakDb] = useState<number>(DB_MIN);
   const [thresholdDb, setThresholdDb] = useState<number | null>(null);
+  const [gateOpen, setGateOpen] = useState<boolean>(true);
   const [streamText, setStreamText] = useState<StreamTextEvent>({
     committed: "",
     tentative: "",
@@ -120,6 +121,7 @@ const RecordingOverlay: React.FC = () => {
           setIsPaused(false);
           setLevelDb(DB_MIN);
           setPeakDb(DB_MIN);
+          setGateOpen(true);
           setStreamText({ committed: "", tentative: "" });
         }
 
@@ -188,6 +190,13 @@ const RecordingOverlay: React.FC = () => {
         },
       );
 
+      const unlistenGate = await listen<boolean>(
+        "noise-gate-state",
+        (event) => {
+          setGateOpen(Boolean(event.payload));
+        },
+      );
+
       const unlistenStream = await events.streamTextEvent.listen((event) => {
         setStreamText(event.payload);
       });
@@ -238,6 +247,7 @@ const RecordingOverlay: React.FC = () => {
         unlistenReady();
         unlistenPaused();
         unlistenLevel();
+        unlistenGate();
         unlistenStream();
         unlistenPhase();
         unlistenPartial();
@@ -519,7 +529,7 @@ const RecordingOverlay: React.FC = () => {
     (!shownNotice && state === "streaming" && phase === "listening");
   const gateBorderClass =
     isListening && captureReady && !isPaused
-      ? passesGate
+      ? gateOpen
         ? "gate-pass"
         : "gate-cut"
       : "";
