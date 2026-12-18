@@ -66,9 +66,25 @@ impl CaptureVad {
 
 /// Receives spectrum levels for the recording overlay.
 pub type LevelCallback = Arc<dyn Fn(Vec<f32>) + Send + Sync + 'static>;
+/// Receives RMS level in dBFS (-120.0..=0.0) for the live microphone meter.
+pub type MicLevelCallback = Arc<dyn Fn(f32) + Send + Sync + 'static>;
 /// Receives each 16 kHz mono frame that passes the recording's VAD policy, in
 /// order. Used to feed live streaming transcription as audio arrives.
 pub type AudioFrameCallback = Arc<dyn Fn(&[f32]) + Send + Sync + 'static>;
+
+/// Computes the RMS level of a 16 kHz mono frame in dBFS (`-120.0..=0.0`).
+pub fn frame_rms_db(samples: &[f32]) -> f32 {
+    if samples.is_empty() {
+        return -120.0;
+    }
+    let sum_sq: f32 = samples.iter().map(|&s| s * s).sum();
+    let rms = (sum_sq / samples.len() as f32).sqrt();
+    if rms > 1e-6 {
+        (20.0 * rms.log10()).clamp(-120.0, 0.0)
+    } else {
+        -120.0
+    }
+}
 
 /// What a finished recording hands back.
 pub struct CapturedAudio {
@@ -134,6 +150,7 @@ pub struct CaptureSink {
     visualizer: AudioVisualiser,
     on_levels: LevelCallback,
     on_audio: AudioFrameCallback,
+    on_mic_level: Option<MicLevelCallback>,
     zero_frame: Vec<f32>,
     paused: Arc<AtomicBool>,
     /// Signalled on the first chunk: the device is delivering audio. Silence
@@ -176,6 +193,7 @@ impl CaptureSink {
             ),
             on_levels,
             on_audio,
+            on_mic_level: None,
             zero_frame: vec![0.0; frame_samples],
             paused: Arc::new(AtomicBool::new(false)),
             ready: Some(ready),
@@ -183,6 +201,12 @@ impl CaptureSink {
             paused_samples: SampleBuffer::new(),
             heard_sound: false,
         }
+    }
+
+    /// Configures an optional callback receiving each frame's RMS level in dBFS.
+    pub fn with_mic_level(mut self, on_mic_level: MicLevelCallback) -> Self {
+        self.on_mic_level = Some(on_mic_level);
+        self
     }
 
     /// Shares an external pause flag so capture can be paused/resumed mid-recording.
@@ -294,6 +318,9 @@ impl Sink for CaptureSink {
         let real = &chunk.samples[..chunk.valid_frames];
         if let Some(levels) = self.visualizer.feed(real) {
             (self.on_levels)(levels);
+        }
+        if let Some(cb) = &self.on_mic_level {
+            cb(frame_rms_db(real));
         }
 
         self.process_vad_frame(chunk.samples, chunk.valid_frames);

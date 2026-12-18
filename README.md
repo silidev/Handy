@@ -28,12 +28,12 @@
   - **Send Partial on Space:** Optional setting to trigger partial send with `Space` while recording (`Shift+Space` types a literal space) and pause capture until `Space` is pressed again (shown in the overlay).
 
 ### Tiny Changes
-- **Recording Overlay:** Double-height overlay with configurable backdrop opacity (default `50%`), draggable from anywhere on the overlay surface; dedicated **Send Partial**, **Finish & Submit (Enter)**, and **Cancel** buttons; right-clicking cancels recording (no click-to-transcribe on the backdrop).
+- **Recording Overlay:** Double-height overlay with horizontal live dB level meter and configurable backdrop opacity (default `50%`), draggable from anywhere on the overlay surface; dedicated **Send Partial**, **Finish & Submit (Enter)**, and **Cancel** buttons; right-clicking cancels recording (no click-to-transcribe on the backdrop).
 - **Updater & Packaging:** Upstream auto-updater checks are disabled; fork builds are unsigned (`0.10.3-<N>`).
 - **Tray Click Opens History First:** Clicking the tray icon opens the main window directly on the **History** tab, horizontally centered at full work-area height.
 
 ### Removed Features
-- **Configurable Silence / Recording Threshold (Noise Gate):** Removed to keep the UI and audio pipeline simpler. The final complete version (settings slider, live dB meter, overlay cutoff slider, 2 s gate hangover, and synchronized border indicator) is preserved in Git history at commit `c08ed855` (last noise-gate-specific fix: `e1d24522`).
+- **Configurable Silence / Recording Threshold (Noise Gate):** Removed to keep the UI and audio pipeline simpler (the horizontal live dB level meter in the recording overlay was kept). The final complete threshold version (settings slider, overlay cutoff slider, 2 s gate hangover, and synchronized border indicator) is preserved in Git history at commit `c08ed855` (last noise-gate-specific fix: `e1d24522`).
 
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/WVBeWsNXK4)
 

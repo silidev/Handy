@@ -1203,6 +1203,18 @@ impl AudioRecordingManager {
             }
 
             let (ready_tx, receiver) = mpsc::channel();
+            let mic_level_cb = {
+                let app_handle = self.app_handle.clone();
+                let last_emit = Mutex::new(Instant::now() - Duration::from_millis(50));
+                Arc::new(move |db: f32| {
+                    if let Ok(mut guard) = last_emit.try_lock() {
+                        if guard.elapsed() >= Duration::from_millis(50) {
+                            *guard = Instant::now();
+                            let _ = app_handle.emit("mic-level", db);
+                        }
+                    }
+                })
+            };
             let sink = CaptureSink::new(
                 self.lend_vad()?,
                 vad_policy,
@@ -1210,6 +1222,7 @@ impl AudioRecordingManager {
                 Arc::clone(&self.on_audio),
                 ready_tx,
             )
+            .with_mic_level(mic_level_cb)
             .with_paused(Arc::clone(&self.paused));
             let sample_buffer = sink.sample_buffer();
             let paused_sample_buffer = sink.paused_sample_buffer();
