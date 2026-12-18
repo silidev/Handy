@@ -640,6 +640,9 @@ async moveFloatingButton(x: number, y: number) : Promise<void> {
 async saveFloatingButtonPosition(x: number, y: number) : Promise<void> {
     await TAURI_INVOKE("save_floating_button_position", { x, y });
 },
+async saveOverlayPosition(x: number, y: number) : Promise<void> {
+    await TAURI_INVOKE("save_overlay_position", { x, y });
+},
 async isPortable() : Promise<boolean> {
     return await TAURI_INVOKE("is_portable");
 },
@@ -1288,7 +1291,7 @@ language_detection_window_secs?: number;
  * not gated on this — that follows model capability. Migrated from the old
  * `overlay_position` (position `none` → style `None`).
  */
-overlay_style?: OverlayStyle; overlay_opacity?: number; send_partial_on_space?: boolean; floating_button_x?: number | null; floating_button_y?: number | null; floating_button_opacity?: number; floating_button_size?: number; remote_asr_profiles?: RemoteAsrProfile[]; remote_asr_api_keys?: Partial<{ [key in string]: string }> }
+overlay_style?: OverlayStyle; overlay_opacity?: number; send_partial_on_space?: boolean; overlay_x?: number | null; overlay_y?: number | null; floating_button_x?: number | null; floating_button_y?: number | null; floating_button_opacity?: number; floating_button_size?: number; remote_asr_profiles?: RemoteAsrProfile[]; remote_asr_api_keys?: Partial<{ [key in string]: string }> }
 export type RemoteAsrApiFormat = "azure_speech" | "open_ai_whisper" | "gemini"
 export type RemoteAsrProfile = { id: string; label: string; api_format?: RemoteAsrApiFormat; base_url: string; model: string; api_version?: string | null; enabled?: boolean }
 export type AudioDevice = { index: string; name: string; is_default: boolean }

@@ -25,6 +25,11 @@ type OverlayState =
   | "notice"
   | "live_notice";
 
+type OverlayTargetApp = {
+  appName: string;
+  windowTitle: string;
+};
+
 const isNoticeState = (state: OverlayState) =>
   state === "notice" || state === "live_notice";
 
@@ -92,8 +97,11 @@ const RecordingOverlay: React.FC = () => {
   const [noticeWidth, setNoticeWidth] = useState<number>();
   const [pendingPartials, setPendingPartials] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [targetApp, setTargetApp] = useState<OverlayTargetApp | null>(null);
   const noticeProbeRef = useRef<HTMLSpanElement>(null);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const userDraggedRef = useRef(false);
+  const dragSaveTimerRef = useRef<ReturnType<typeof setTimeout>>();
   // Live-text scroll-back: the text region "sticks" to the newest line while the
   // user is at the bottom; if they scroll up to read history, auto-follow pauses
   // until they scroll back down.
@@ -108,8 +116,24 @@ const RecordingOverlay: React.FC = () => {
         setNotice(event.payload);
       });
 
+      const unlistenTargetApp = await listen<OverlayTargetApp | null>(
+        "overlay-target-app",
+        (event) => {
+          setTargetApp(event.payload ?? null);
+        },
+      );
+
+      const unlistenMoved = await getCurrentWindow().onMoved(({ payload }) => {
+        if (!userDraggedRef.current) return;
+        clearTimeout(dragSaveTimerRef.current);
+        dragSaveTimerRef.current = setTimeout(() => {
+          commands.saveOverlayPosition(payload.x, payload.y).catch(() => {});
+        }, 200);
+      });
+
       const unlistenShow = await listen("show-overlay", async (event) => {
         const overlayState = event.payload as OverlayState;
+        userDraggedRef.current = false;
         clearTimeout(fadeTimerRef.current);
         if (!isNoticeState(overlayState)) setNotice(null);
         // Reset synchronously before settings I/O. A fast microphone can emit
@@ -164,6 +188,7 @@ const RecordingOverlay: React.FC = () => {
         clearTimeout(fadeTimerRef.current);
         fadeTimerRef.current = setTimeout(() => {
           setNotice(null);
+          setTargetApp(null);
           setStreamText({ committed: "", tentative: "" });
         }, OVERLAY_FADE_MS);
       });
@@ -242,6 +267,8 @@ const RecordingOverlay: React.FC = () => {
 
       return () => {
         unlistenNotice();
+        unlistenTargetApp();
+        unlistenMoved();
         unlistenShow();
         unlistenHide();
         unlistenReady();
@@ -254,6 +281,7 @@ const RecordingOverlay: React.FC = () => {
         unlistenModel();
         clearTimeout(modelLoadTimerRef.current);
         clearTimeout(fadeTimerRef.current);
+        clearTimeout(dragSaveTimerRef.current);
       };
     };
 
@@ -468,7 +496,23 @@ const RecordingOverlay: React.FC = () => {
     </button>
   );
 
-  // dot/pause (left) | meter (center) | timer + pause + send + stop + cancel (right)
+  const targetAppBadge = targetApp && (
+    <span
+      className="starget-app"
+      title={
+        targetApp.windowTitle
+          ? t("overlay.pasteTargetWithTitle", {
+              app: targetApp.appName,
+              title: targetApp.windowTitle,
+            })
+          : t("overlay.pasteTarget", { app: targetApp.appName })
+      }
+    >
+      {targetApp.appName}
+    </span>
+  );
+
+  // dot/pause + target app (left) | meter (center) | timer + pause + send + stop + cancel (right)
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase sbase-listen">
       <div className="sbase-l">
@@ -484,6 +528,7 @@ const RecordingOverlay: React.FC = () => {
         ) : (
           <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
         )}
+        {targetAppBadge}
       </div>
       {isPaused ? (
         <span className="spaused-label">{t("overlay.paused")}</span>
@@ -500,12 +545,13 @@ const RecordingOverlay: React.FC = () => {
     </div>
   );
 
-  // spinner (left) | label (center) | cancel (right) — same 3-zone grid as the
+  // spinner + target app (left) | label (center) | cancel (right) — same 3-zone grid as the
   // listening row, so the label is centered.
   const workingRow = (label: string, showCancel: boolean) => (
     <div className="sbase">
       <div className="sbase-l">
         <span className="sspinner" />
+        {targetAppBadge}
       </div>
       <span className="swork-label">{label}</span>
       <div className="sbase-r">{showCancel && cancelBtn}</div>
@@ -543,6 +589,7 @@ const RecordingOverlay: React.FC = () => {
   const handleStageMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0 || shownNotice) return;
     if ((e.target as HTMLElement).closest("button, input")) return;
+    userDraggedRef.current = true;
     getCurrentWindow()
       .startDragging()
       .catch(() => {});

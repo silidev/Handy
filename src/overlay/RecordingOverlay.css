@@ -24,11 +24,11 @@
      the card's max footprint (--ov-work-w for compact, --ov-open-w for Live),
      since the card is anchored flush to the screen edge in CSS. Keep overlay.rs
      in sync when these change. */
-  --ov-rest-w: 530px; /* resting compact pill (minimal, recording) */
-  --ov-pill-w: 560px; /* base width / Live pill before it opens or collapses */
-  --ov-work-w: 384px; /* working pill (transcribing / polishing) -- wide enough to
+  --ov-rest-w: 630px; /* resting compact pill (minimal, recording) */
+  --ov-pill-w: 660px; /* base width / Live pill before it opens or collapses */
+  --ov-work-w: 484px; /* working pill (transcribing / polishing) -- wide enough to
                          center longer labels; shared by Live (collapsed) + minimal */
-  --ov-open-w: 580px; /* Live panel, expanded */
+  --ov-open-w: 680px; /* Live panel, expanded */
   --ov-base-h: 96px; /* control-row height (.sbase) */
   --ov-cap-max-h: 64px; /* max height of the scrolling live-text region */
 }
@@ -347,6 +347,23 @@
   padding-left: 5px;
   align-items: center;
   justify-self: start;
+  gap: 8px;
+  min-width: 0;
+}
+.starget-app {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--s-muted);
+  background: color-mix(in srgb, var(--s-hair) 70%, transparent);
+  border: 1px solid var(--s-border);
+  border-radius: 999px;
+  padding: 3px 8px;
+  max-width: 110px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: none;
 }
 .sbase-r {
   display: flex;

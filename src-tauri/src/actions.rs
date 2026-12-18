@@ -600,6 +600,7 @@ impl ShortcutAction for TranscribeAction {
         let binding_id = binding_id.to_string();
         let session = RECORDING_SESSION.fetch_add(1, Ordering::SeqCst) + 1;
         set_recording_target_window(session, target_window);
+        crate::overlay::set_target_app(app, target_window.and_then(utils::target_window_app_info));
         crate::partial_send::reset_pending_indicator(app);
         let tray_started = Instant::now();
         set_tray_state(app, TrayIconState::Recording);

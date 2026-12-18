@@ -421,6 +421,87 @@ pub fn capture_foreground_window() -> Option<TargetWindow> {
     }
 }
 
+/// Resolves a human-readable `(app_name, window_title)` pair for `target`.
+pub fn target_window_app_info(target: TargetWindow) -> Option<(String, String)> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::core::PWSTR;
+        use windows::Win32::Foundation::{CloseHandle, HWND};
+        use windows::Win32::System::Threading::{
+            OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT,
+            PROCESS_QUERY_LIMITED_INFORMATION,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetWindowTextW, GetWindowThreadProcessId, IsWindow,
+        };
+
+        let hwnd = HWND(target.0 as *mut std::ffi::c_void);
+        unsafe {
+            if !IsWindow(Some(hwnd)).as_bool() {
+                return None;
+            }
+
+            let mut title_buf = [0u16; 256];
+            let title_len = GetWindowTextW(hwnd, &mut title_buf);
+            let window_title = if title_len > 0 {
+                String::from_utf16_lossy(&title_buf[..title_len as usize])
+            } else {
+                String::new()
+            };
+
+            let mut pid: u32 = 0;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            let mut exe_stem = String::new();
+            if pid != 0 {
+                if let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
+                    let mut path_buf = [0u16; 512];
+                    let mut size = path_buf.len() as u32;
+                    if QueryFullProcessImageNameW(
+                        process,
+                        PROCESS_NAME_FORMAT(0),
+                        PWSTR(path_buf.as_mut_ptr()),
+                        &mut size,
+                    )
+                    .is_ok()
+                    {
+                        let full_path = String::from_utf16_lossy(&path_buf[..size as usize]);
+                        if let Some(stem) = std::path::Path::new(&full_path)
+                            .file_stem()
+                            .and_then(|s| s.to_str())
+                        {
+                            exe_stem = stem.to_string();
+                        }
+                    }
+                    let _ = CloseHandle(process);
+                }
+            }
+
+            let app_name = if exe_stem.eq_ignore_ascii_case("ApplicationFrameHost")
+                && !window_title.is_empty()
+            {
+                window_title
+                    .rsplit(" - ")
+                    .next()
+                    .unwrap_or(&window_title)
+                    .to_string()
+            } else if !exe_stem.is_empty() {
+                exe_stem
+            } else if !window_title.is_empty() {
+                window_title.clone()
+            } else {
+                return None;
+            };
+
+            Some((app_name, window_title))
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = target;
+        None
+    }
+}
+
 /// Brings `target` back to the foreground if another window is currently focused.
 /// Returns `true` when focus was switched.
 pub fn restore_foreground_window(target: TargetWindow) -> bool {

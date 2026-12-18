@@ -2,7 +2,9 @@ use crate::input;
 use crate::notices::Notice;
 use crate::settings;
 use crate::settings::{OverlayPosition, OverlayStyle};
+use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
 
@@ -48,12 +50,100 @@ tauri_panel! {
 // width from 320 (--ov-rest-w) to 328 (--ov-work-w) and expands from center, so
 // the window must fit the widest state plus a little slack. The longest notice
 // titles need nearly all of it.
-const OVERLAY_WIDTH: f64 = 550.0;
+const OVERLAY_WIDTH: f64 = 650.0;
 const OVERLAY_HEIGHT: f64 = 108.0;
 
-// Actual is 580x180, just a little extra
-const OVERLAY_STREAM_WIDTH: f64 = 590.0;
+// Actual is 680x180, just a little extra
+const OVERLAY_STREAM_WIDTH: f64 = 690.0;
 const OVERLAY_STREAM_HEIGHT: f64 = 180.0;
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OverlayTargetApp {
+    app_name: String,
+    window_title: String,
+}
+
+static CURRENT_TARGET_APP: Mutex<Option<OverlayTargetApp>> = Mutex::new(None);
+
+/// Stores and broadcasts the target app captured when the current recording started.
+pub fn set_target_app(app_handle: &AppHandle, info: Option<(String, String)>) {
+    let payload = info.map(|(app_name, window_title)| OverlayTargetApp {
+        app_name,
+        window_title,
+    });
+    if let Ok(mut guard) = CURRENT_TARGET_APP.lock() {
+        *guard = payload.clone();
+    }
+    let _ = app_handle.emit_to("recording_overlay", "overlay-target-app", payload);
+}
+
+fn current_target_app() -> Option<OverlayTargetApp> {
+    CURRENT_TARGET_APP
+        .lock()
+        .ok()
+        .and_then(|guard| guard.clone())
+}
+
+fn is_overlay_position_on_any_monitor(
+    app_handle: &AppHandle,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+) -> bool {
+    let Ok(monitors) = app_handle.available_monitors() else {
+        return false;
+    };
+    let margin = 32;
+    monitors.into_iter().any(|m| {
+        let pos = m.position();
+        let sz = m.size();
+        x + width - margin > pos.x
+            && x + margin < pos.x + sz.width as i32
+            && y + height - margin > pos.y
+            && y + margin < pos.y + sz.height as i32
+    })
+}
+
+#[cfg(target_os = "windows")]
+fn monitor_at_position(app_handle: &AppHandle, x: i32, y: i32) -> Option<tauri::Monitor> {
+    let monitors = app_handle.available_monitors().ok()?;
+    let mut fallback = None;
+    for m in monitors {
+        if fallback.is_none() {
+            fallback = Some(m.clone());
+        }
+        let pos = m.position();
+        let sz = m.size();
+        if x >= pos.x
+            && x < pos.x + sz.width as i32
+            && y >= pos.y
+            && y < pos.y + sz.height as i32
+        {
+            return Some(m);
+        }
+    }
+    fallback.or_else(|| app_handle.primary_monitor().ok().flatten())
+}
+
+/// Persists the recording overlay's physical `(x, y)` position in settings.
+pub fn save_overlay_position(app_handle: &AppHandle, x: i32, y: i32) {
+    let mut s = settings::get_settings(app_handle);
+    s.overlay_x = Some(x);
+    s.overlay_y = Some(y);
+    settings::write_settings(app_handle, s);
+}
+
+/// Clears any saved custom overlay position so Top/Bottom settings take effect.
+pub fn clear_overlay_position(app_handle: &AppHandle) {
+    let mut s = settings::get_settings(app_handle);
+    if s.overlay_x.is_some() || s.overlay_y.is_some() {
+        s.overlay_x = None;
+        s.overlay_y = None;
+        settings::write_settings(app_handle, s);
+    }
+}
 
 const NOTICE_STATE: &str = "notice";
 const LIVE_NOTICE_STATE: &str = "live_notice";
@@ -369,18 +459,66 @@ fn place_windows_overlay(
         SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
     };
 
-    let monitor = get_monitor_with_cursor(app_handle)
-        .ok_or_else(|| "failed to determine the monitor containing the cursor".to_string())?;
+    let app_settings = settings::get_settings(app_handle);
     let text_scale = windows_text_scale_factor();
-    let (x, y, width, height) = windows_overlay_bounds(
-        *monitor.position(),
-        *monitor.size(),
-        monitor.scale_factor(),
-        text_scale,
-        logical_width,
-        logical_height,
-        settings::get_settings(app_handle).overlay_position,
-    );
+
+    let (x, y, width, height, scale) =
+        if let (Some(sx), Some(sy)) = (app_settings.overlay_x, app_settings.overlay_y) {
+            if let Some(monitor) = monitor_at_position(app_handle, sx, sy) {
+                let scale = monitor.scale_factor();
+                let content_scale = scale * text_scale;
+                let w = (logical_width * content_scale).round().max(1.0) as i32;
+                let h = (logical_height * content_scale).round().max(1.0) as i32;
+                if is_overlay_position_on_any_monitor(app_handle, sx, sy, w, h) {
+                    (sx, sy, w, h, scale)
+                } else {
+                    let monitor = get_monitor_with_cursor(app_handle).ok_or_else(|| {
+                        "failed to determine the monitor containing the cursor".to_string()
+                    })?;
+                    let scale = monitor.scale_factor();
+                    let (dx, dy, dw, dh) = windows_overlay_bounds(
+                        *monitor.position(),
+                        *monitor.size(),
+                        scale,
+                        text_scale,
+                        logical_width,
+                        logical_height,
+                        app_settings.overlay_position,
+                    );
+                    (dx, dy, dw, dh, scale)
+                }
+            } else {
+                let monitor = get_monitor_with_cursor(app_handle).ok_or_else(|| {
+                    "failed to determine the monitor containing the cursor".to_string()
+                })?;
+                let scale = monitor.scale_factor();
+                let (dx, dy, dw, dh) = windows_overlay_bounds(
+                    *monitor.position(),
+                    *monitor.size(),
+                    scale,
+                    text_scale,
+                    logical_width,
+                    logical_height,
+                    app_settings.overlay_position,
+                );
+                (dx, dy, dw, dh, scale)
+            }
+        } else {
+            let monitor = get_monitor_with_cursor(app_handle).ok_or_else(|| {
+                "failed to determine the monitor containing the cursor".to_string()
+            })?;
+            let scale = monitor.scale_factor();
+            let (dx, dy, dw, dh) = windows_overlay_bounds(
+                *monitor.position(),
+                *monitor.size(),
+                scale,
+                text_scale,
+                logical_width,
+                logical_height,
+                app_settings.overlay_position,
+            );
+            (dx, dy, dw, dh, scale)
+        };
     let hwnd = overlay_window
         .hwnd()
         .map_err(|error| format!("failed to get overlay window handle: {error}"))?;
@@ -401,7 +539,7 @@ fn place_windows_overlay(
         y,
         width,
         height,
-        monitor.scale_factor(),
+        scale,
         text_scale
     );
     Ok(())
@@ -588,7 +726,29 @@ fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
             let pos_started = std::time::Instant::now();
             #[cfg(not(target_os = "windows"))]
             let set_pos_elapsed = if !preserve_position {
-                if let Some((x, y)) = calculate_overlay_position(app_handle, width, height) {
+                let s = settings::get_settings(app_handle);
+                if let (Some(sx), Some(sy)) = (s.overlay_x, s.overlay_y) {
+                    if is_overlay_position_on_any_monitor(
+                        app_handle,
+                        sx,
+                        sy,
+                        width.round() as i32,
+                        height.round() as i32,
+                    ) {
+                        let set_pos_started = std::time::Instant::now();
+                        let _ = overlay_window
+                            .set_position(tauri::Position::Physical(PhysicalPosition::new(sx, sy)));
+                        set_pos_started.elapsed()
+                    } else if let Some((x, y)) = calculate_overlay_position(app_handle, width, height)
+                    {
+                        let set_pos_started = std::time::Instant::now();
+                        let _ = overlay_window
+                            .set_position(tauri::Position::Logical(tauri::LogicalPosition { x, y }));
+                        set_pos_started.elapsed()
+                    } else {
+                        std::time::Duration::ZERO
+                    }
+                } else if let Some((x, y)) = calculate_overlay_position(app_handle, width, height) {
                     let set_pos_started = std::time::Instant::now();
                     let _ = overlay_window
                         .set_position(tauri::Position::Logical(tauri::LogicalPosition { x, y }));
@@ -644,6 +804,7 @@ fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
             );
         }
 
+        let _ = overlay_window.emit("overlay-target-app", current_target_app());
         let _ = overlay_window.emit("show-overlay", state);
     }
 }

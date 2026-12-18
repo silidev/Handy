@@ -1074,7 +1074,9 @@
     "finishAndSubmit": "Finish, paste & press Enter",
     "pause": "Pause recording",
     "resume": "Resume recording",
-    "paused": "Paused"
+    "paused": "Paused",
+    "pasteTarget": "Will paste into: {{app}}",
+    "pasteTargetWithTitle": "Will paste into: {{app}} ({{title}})"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} may be blocking 1 shortcut",

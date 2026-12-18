@@ -824,6 +824,7 @@ pub fn run(cli_args: CliArgs) {
             commands::get_floating_button_position,
             commands::move_floating_button,
             commands::save_floating_button_position,
+            commands::save_overlay_position,
             commands::is_portable,
             commands::is_update_checks_locked,
             commands::get_app_dir_path,

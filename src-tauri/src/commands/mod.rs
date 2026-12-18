@@ -78,6 +78,12 @@ pub fn save_floating_button_position(app: AppHandle, x: i32, y: i32) {
 
 #[tauri::command]
 #[specta::specta]
+pub fn save_overlay_position(app: AppHandle, x: i32, y: i32) {
+    crate::overlay::save_overlay_position(&app, x, y);
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn is_portable() -> bool {
     crate::portable::is_portable()
 }

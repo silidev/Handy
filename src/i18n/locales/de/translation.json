@@ -1074,7 +1074,9 @@
     "finishAndSubmit": "Beenden, einfügen & Enter senden",
     "pause": "Aufnahme pausieren",
     "resume": "Aufnahme fortsetzen",
-    "paused": "Pausiert"
+    "paused": "Pausiert",
+    "pasteTarget": "Wird eingefügt in: {{app}}",
+    "pasteTargetWithTitle": "Wird eingefügt in: {{app}} ({{title}})"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} blockiert möglicherweise 1 Tastenkürzel",

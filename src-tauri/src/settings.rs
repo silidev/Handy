@@ -606,6 +606,12 @@ pub struct AppSettings {
     /// When true, pressing Space while recording triggers partial send (Shift+Space types Space).
     #[serde(default)]
     pub send_partial_on_space: bool,
+    /// Saved physical X position of the recording overlay.
+    #[serde(default)]
+    pub overlay_x: Option<i32>,
+    /// Saved physical Y position of the recording overlay.
+    #[serde(default)]
+    pub overlay_y: Option<i32>,
     /// Saved physical X position of the floating trigger button.
     #[serde(default)]
     pub floating_button_x: Option<i32>,
@@ -1188,6 +1194,8 @@ pub fn get_default_settings() -> AppSettings {
         overlay_style: default_overlay_style(),
         overlay_opacity: default_overlay_opacity(),
         send_partial_on_space: true,
+        overlay_x: None,
+        overlay_y: None,
         floating_button_x: None,
         floating_button_y: None,
         floating_button_opacity: default_floating_button_opacity(),
