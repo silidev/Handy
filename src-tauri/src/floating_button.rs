@@ -1,7 +1,11 @@
 use crate::settings;
 use log::{debug, warn};
 use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindowBuilder};
+
+static FORCE_VISIBLE: AtomicBool = AtomicBool::new(false);
+static FOCUS_ALLOWS_BUTTON: AtomicBool = AtomicBool::new(true);
 
 const FLOATING_BUTTON_LABEL: &str = "floating_button";
 const FLOATING_BUTTON_PADDING: f64 = 12.0;
@@ -163,6 +167,7 @@ pub fn create_floating_button(app_handle: &AppHandle) {
             if !crate::overlay::is_session_showing() {
                 show_floating_button(app_handle);
             }
+            crate::text_field_focus::start_watcher(app_handle.clone());
             debug!("Floating trigger button window created");
         }
         Err(e) => {
@@ -171,9 +176,60 @@ pub fn create_floating_button(app_handle: &AppHandle) {
     }
 }
 
+/// Returns whether the floating trigger button window exists.
+pub fn is_floating_button_created(app_handle: &AppHandle) -> bool {
+    app_handle
+        .get_webview_window(FLOATING_BUTTON_LABEL)
+        .is_some()
+}
+
+/// Returns whether the floating trigger button window is currently visible on screen.
+pub fn is_floating_button_visible(app_handle: &AppHandle) -> bool {
+    app_handle
+        .get_webview_window(FLOATING_BUTTON_LABEL)
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false)
+}
+
+/// Returns whether the floating trigger button is temporarily forced visible via tray click.
+pub fn is_force_visible() -> bool {
+    FORCE_VISIBLE.load(Ordering::SeqCst)
+}
+
+/// Forces the floating trigger button visible until the next completed dictation.
+pub fn force_show_floating_button(app_handle: &AppHandle) {
+    FORCE_VISIBLE.store(true, Ordering::SeqCst);
+    show_floating_button(app_handle);
+}
+
+/// Clears the tray-click force-visible override after a completed dictation.
+pub fn clear_force_visible(app_handle: &AppHandle) {
+    FORCE_VISIBLE.store(false, Ordering::SeqCst);
+    if !FOCUS_ALLOWS_BUTTON.load(Ordering::SeqCst) && !crate::overlay::is_session_showing() {
+        hide_floating_button(app_handle);
+    }
+}
+
+/// Updates visibility from the Windows text-field focus watcher (unless forced visible).
+pub fn set_focus_allows_button(app_handle: &AppHandle, allows: bool) {
+    FOCUS_ALLOWS_BUTTON.store(allows, Ordering::SeqCst);
+    if crate::overlay::is_session_showing() || FORCE_VISIBLE.load(Ordering::SeqCst) {
+        return;
+    }
+    let currently_visible = is_floating_button_visible(app_handle);
+    if allows && !currently_visible {
+        show_floating_button(app_handle);
+    } else if !allows && currently_visible {
+        hide_floating_button(app_handle);
+    }
+}
+
 /// Shows the floating trigger button without stealing focus.
 pub fn show_floating_button(app_handle: &AppHandle) {
     if crate::overlay::is_session_showing() {
+        return;
+    }
+    if !FORCE_VISIBLE.load(Ordering::SeqCst) && !FOCUS_ALLOWS_BUTTON.load(Ordering::SeqCst) {
         return;
     }
     if let Some(window) = app_handle.get_webview_window(FLOATING_BUTTON_LABEL) {

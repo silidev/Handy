@@ -62,6 +62,9 @@ fn emit_transcription_complete(
             / crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE as f64,
         wait_seconds: stop_time.elapsed().as_secs_f64(),
     };
+    if matches!(outcome, TranscriptionOutcome::Typed) {
+        crate::floating_button::clear_force_visible(app);
+    }
     if let Err(e) = event.emit(app) {
         warn!("Failed to emit transcription complete: {e}");
     }

@@ -31,6 +31,7 @@ mod settings;
 mod shortcut;
 mod signal_handle;
 mod system_languages;
+mod text_field_focus;
 mod transcription_coordinator;
 mod transcription_hook;
 mod tray;
@@ -324,8 +325,16 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                     }
                 );
                 if opens_window {
-                    let _ = tray.app_handle().emit_to("main", "show-history", ());
-                    show_main_window(tray.app_handle());
+                    let app = tray.app_handle();
+                    if floating_button::is_floating_button_created(app)
+                        && !floating_button::is_floating_button_visible(app)
+                        && !overlay::is_session_showing()
+                    {
+                        floating_button::force_show_floating_button(app);
+                    } else {
+                        let _ = app.emit_to("main", "show-history", ());
+                        show_main_window(app);
+                    }
                 }
             });
     }
