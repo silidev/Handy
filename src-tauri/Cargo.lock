@@ -2460,7 +2460,7 @@ dependencies = [
 
 [[package]]
 name = "handy"
-version = "0.10.3-20"
+version = "0.10.3-21"
 dependencies = [
  "anyhow",
  "arboard",

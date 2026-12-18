@@ -641,10 +641,6 @@ pub struct AudioRecordingManager {
     had_partial_send: Arc<AtomicBool>,
     /// True while mid-recording capture is paused.
     paused: Arc<AtomicBool>,
-    /// Shared live noise gate threshold (dBFS) updated from settings or overlay.
-    noise_gate_threshold_db: Arc<Mutex<Option<f32>>>,
-    /// Lightweight capture stream for the Settings live mic level meter (idle only).
-    mic_monitor: Arc<Mutex<Option<Recorder<MonitorSink>>>>,
 }
 
 impl AudioRecordingManager {
@@ -691,8 +687,6 @@ impl AudioRecordingManager {
             active_paused_samples: Arc::new(Mutex::new(None)),
             had_partial_send: Arc::new(AtomicBool::new(false)),
             paused: Arc::new(AtomicBool::new(false)),
-            noise_gate_threshold_db: Arc::new(Mutex::new(settings.noise_gate_threshold_db)),
-            mic_monitor: Arc::new(Mutex::new(None)),
         };
 
         // Always-on?  Open immediately.
@@ -1186,7 +1180,6 @@ impl AudioRecordingManager {
         binding_id: &str,
         vad_policy: VadPolicy,
     ) -> Result<RecordingReadiness, anyhow::Error> {
-        self.stop_mic_level_monitor();
         let mut state = self.state.lock().unwrap();
         if !matches!(*state, RecordingState::Idle) {
             return Err(anyhow::anyhow!("Already recording"));
@@ -1210,26 +1203,6 @@ impl AudioRecordingManager {
             }
 
             let (ready_tx, receiver) = mpsc::channel();
-            let noise_gate_db = get_settings(&self.app_handle).noise_gate_threshold_db;
-            *self.noise_gate_threshold_db.lock().unwrap() = noise_gate_db;
-            let mic_level_cb = {
-                let app_handle = self.app_handle.clone();
-                let last_emit = Mutex::new(Instant::now() - Duration::from_millis(50));
-                Arc::new(move |db: f32| {
-                    if let Ok(mut guard) = last_emit.try_lock() {
-                        if guard.elapsed() >= Duration::from_millis(50) {
-                            *guard = Instant::now();
-                            let _ = app_handle.emit("mic-level", db);
-                        }
-                    }
-                })
-            };
-            let gate_state_cb = {
-                let app_handle = self.app_handle.clone();
-                Arc::new(move |open: bool| {
-                    let _ = app_handle.emit("noise-gate-state", open);
-                })
-            };
             let sink = CaptureSink::new(
                 self.lend_vad()?,
                 vad_policy,
@@ -1237,9 +1210,6 @@ impl AudioRecordingManager {
                 Arc::clone(&self.on_audio),
                 ready_tx,
             )
-            .with_noise_gate(Arc::clone(&self.noise_gate_threshold_db))
-            .with_mic_level(mic_level_cb)
-            .with_gate_state(gate_state_cb)
             .with_paused(Arc::clone(&self.paused));
             let sample_buffer = sink.sample_buffer();
             let paused_sample_buffer = sink.paused_sample_buffer();
@@ -1427,10 +1397,6 @@ impl AudioRecordingManager {
         self.paused.load(Ordering::Acquire)
     }
 
-    pub fn set_noise_gate_threshold_db(&self, threshold_db: Option<f32>) {
-        *self.noise_gate_threshold_db.lock().unwrap() = threshold_db;
-    }
-
     pub fn set_paused(&self, paused: bool) {
         self.paused.store(paused, Ordering::Release);
         if !paused {
@@ -1534,38 +1500,6 @@ impl AudioRecordingManager {
                 error!("Failed to save untranscribed WAV file: {}", wav_path.display());
             }
         });
-    }
-
-    /// Starts a lightweight microphone capture stream (when idle) that emits
-    /// `"mic-level"` RMS dBFS events at ~20 Hz for the Settings noise-gate meter.
-    pub fn start_mic_level_monitor(&self) -> Result<(), anyhow::Error> {
-        if self.is_recording() {
-            return Ok(());
-        }
-        self.stop_mic_level_monitor();
-
-        let settings = get_settings(&self.app_handle);
-        let resolution = self.resolve_microphone_device(&settings);
-        let channel = *self.selected_channel.lock().unwrap();
-        let config = microphone_config(resolution.device, channel, false, 512);
-        let recorder = Recorder::open(config)
-            .map_err(|e| anyhow::anyhow!("Failed to open mic monitor: {e}"))?;
-        let sink = MonitorSink {
-            app_handle: self.app_handle.clone(),
-            last_emit: Instant::now() - Duration::from_millis(50),
-        };
-        recorder
-            .start(sink)
-            .map_err(|e| anyhow::anyhow!("Failed to start mic monitor: {}", e.error))?;
-        *self.mic_monitor.lock().unwrap() = Some(recorder);
-        Ok(())
-    }
-
-    /// Stops the Settings live microphone level monitor if running.
-    pub fn stop_mic_level_monitor(&self) {
-        if let Some(recorder) = self.mic_monitor.lock().unwrap().take() {
-            let _ = recorder.stop();
-        }
     }
 
     /// Pads a non-empty clip shorter than 1 second so Whisper/decoding models
@@ -1728,22 +1662,6 @@ impl AudioRecordingManager {
                 false
             }
             RecordingState::Idle => false,
-        }
-    }
-}
-
-struct MonitorSink {
-    app_handle: tauri::AppHandle,
-    last_emit: Instant,
-}
-
-impl handy_recorder::Sink for MonitorSink {
-    fn process_chunk(&mut self, chunk: handy_recorder::AudioChunk<'_>) {
-        if self.last_emit.elapsed() >= Duration::from_millis(50) {
-            self.last_emit = Instant::now();
-            let real = &chunk.samples[..chunk.valid_frames];
-            let db = crate::audio_toolkit::audio::frame_rms_db(real);
-            let _ = self.app_handle.emit("mic-level", db);
         }
     }
 }

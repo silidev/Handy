@@ -509,11 +509,6 @@
         "placeholder": "Mikrofon auswählen...",
         "loading": "Wird geladen..."
       },
-      "noiseGate": {
-        "title": "Stille-Schwelle",
-        "description": "Audio unterhalb dieses Pegels wird als Stille herausgeschnitten und nicht zur Transkription gesendet. Knapp über den Ruhepegel des Mikrofons einstellen.",
-        "off": "Aus"
-      },
       "channel": {
         "title": "Eingangskanal",
         "description": "Wähle den Eingangskanal aus, von dem aufgenommen werden soll. Verwende diese Option, wenn dein Audio-Interface mehrere Eingänge hat.",

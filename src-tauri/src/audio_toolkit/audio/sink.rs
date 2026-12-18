@@ -1,4 +1,3 @@
-use std::collections::VecDeque;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc, Arc, Mutex,
@@ -9,7 +8,7 @@ use handy_recorder::{AudioChunk, Sink};
 use crate::audio_toolkit::{
     audio::AudioVisualiser,
     constants,
-    vad::{frames_for_duration_ms, VadFrame, VoiceActivityDetector},
+    vad::{VadFrame, VoiceActivityDetector},
 };
 
 /// How 16 kHz mono frames should be filtered for one recording session.
@@ -67,27 +66,9 @@ impl CaptureVad {
 
 /// Receives spectrum levels for the recording overlay.
 pub type LevelCallback = Arc<dyn Fn(Vec<f32>) + Send + Sync + 'static>;
-/// Receives RMS level in dBFS (-120.0..=0.0) for the live microphone meter.
-pub type MicLevelCallback = Arc<dyn Fn(f32) + Send + Sync + 'static>;
-/// Receives whether the noise gate is currently open (`true` = audio is being recorded).
-pub type GateStateCallback = Arc<dyn Fn(bool) + Send + Sync + 'static>;
 /// Receives each 16 kHz mono frame that passes the recording's VAD policy, in
 /// order. Used to feed live streaming transcription as audio arrives.
 pub type AudioFrameCallback = Arc<dyn Fn(&[f32]) + Send + Sync + 'static>;
-
-/// Computes the RMS level of a 16 kHz mono frame in dBFS (`-120.0..=0.0`).
-pub fn frame_rms_db(samples: &[f32]) -> f32 {
-    if samples.is_empty() {
-        return -120.0;
-    }
-    let sum_sq: f32 = samples.iter().map(|&s| s * s).sum();
-    let rms = (sum_sq / samples.len() as f32).sqrt();
-    if rms > 1e-6 {
-        (20.0 * rms.log10()).clamp(-120.0, 0.0)
-    } else {
-        -120.0
-    }
-}
 
 /// What a finished recording hands back.
 pub struct CapturedAudio {
@@ -144,11 +125,6 @@ impl SampleBuffer {
     }
 }
 
-/// Hangover tail (ms) for the amplitude noise gate so short pauses and word endings aren't clipped.
-const NOISE_GATE_HANGOVER_MS: u64 = 2000;
-/// Pre-roll buffer (ms) before the noise gate opens so word starts aren't clipped.
-const NOISE_GATE_PRE_ROLL_MS: u64 = 500;
-
 /// One recording's consumer of 16 kHz mono audio from handy-recorder. Runs on
 /// the recorder's delivery thread, never the real-time audio thread, so it
 /// can run VAD inline. Chunks are exactly one VAD frame long.
@@ -158,15 +134,6 @@ pub struct CaptureSink {
     visualizer: AudioVisualiser,
     on_levels: LevelCallback,
     on_audio: AudioFrameCallback,
-    on_mic_level: Option<MicLevelCallback>,
-    on_gate_state: Option<GateStateCallback>,
-    last_emitted_gate_open: Option<bool>,
-    noise_gate_threshold_db: Arc<Mutex<Option<f32>>>,
-    gate_hangover_frames: usize,
-    gate_hangover_counter: usize,
-    gate_pre_roll_frames: usize,
-    gate_pre_roll: VecDeque<Vec<f32>>,
-    gate_was_open: bool,
     zero_frame: Vec<f32>,
     paused: Arc<AtomicBool>,
     /// Signalled on the first chunk: the device is delivering audio. Silence
@@ -209,15 +176,6 @@ impl CaptureSink {
             ),
             on_levels,
             on_audio,
-            on_mic_level: None,
-            on_gate_state: None,
-            last_emitted_gate_open: None,
-            noise_gate_threshold_db: Arc::new(Mutex::new(None)),
-            gate_hangover_frames: frames_for_duration_ms(NOISE_GATE_HANGOVER_MS, frame_samples),
-            gate_hangover_counter: 0,
-            gate_pre_roll_frames: frames_for_duration_ms(NOISE_GATE_PRE_ROLL_MS, frame_samples),
-            gate_pre_roll: VecDeque::new(),
-            gate_was_open: false,
             zero_frame: vec![0.0; frame_samples],
             paused: Arc::new(AtomicBool::new(false)),
             ready: Some(ready),
@@ -225,24 +183,6 @@ impl CaptureSink {
             paused_samples: SampleBuffer::new(),
             heard_sound: false,
         }
-    }
-
-    /// Configures an optional shared RMS dBFS noise gate evaluated before VAD/emission.
-    pub fn with_noise_gate(mut self, threshold_db: Arc<Mutex<Option<f32>>>) -> Self {
-        self.noise_gate_threshold_db = threshold_db;
-        self
-    }
-
-    /// Configures an optional callback receiving each frame's RMS level in dBFS.
-    pub fn with_mic_level(mut self, on_mic_level: MicLevelCallback) -> Self {
-        self.on_mic_level = Some(on_mic_level);
-        self
-    }
-
-    /// Configures an optional callback notified whenever the noise gate opens or closes.
-    pub fn with_gate_state(mut self, on_gate_state: GateStateCallback) -> Self {
-        self.on_gate_state = Some(on_gate_state);
-        self
     }
 
     /// Shares an external pause flag so capture can be paused/resumed mid-recording.
@@ -345,10 +285,6 @@ impl Sink for CaptureSink {
             if self.policy != VadPolicy::Disabled {
                 let _ = self.vad.detector.push_frame(&self.zero_frame);
             }
-            self.gate_pre_roll.clear();
-            self.gate_was_open = false;
-            self.gate_hangover_counter = 0;
-            self.last_emitted_gate_open = None;
             let real = &chunk.samples[..chunk.valid_frames];
             self.paused_samples.push(real, true);
             return;
@@ -358,59 +294,6 @@ impl Sink for CaptureSink {
         let real = &chunk.samples[..chunk.valid_frames];
         if let Some(levels) = self.visualizer.feed(real) {
             (self.on_levels)(levels);
-        }
-
-        let rms_db = frame_rms_db(real);
-        if let Some(cb) = &self.on_mic_level {
-            cb(rms_db);
-        }
-
-        let threshold_db = *self
-            .noise_gate_threshold_db
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        let gate_open = match threshold_db {
-            Some(thresh) => {
-                if rms_db >= thresh {
-                    self.gate_hangover_counter = self.gate_hangover_frames;
-                    true
-                } else if self.gate_hangover_counter > 0 {
-                    self.gate_hangover_counter -= 1;
-                    true
-                } else {
-                    false
-                }
-            }
-            None => true,
-        };
-
-        if self.last_emitted_gate_open != Some(gate_open) {
-            self.last_emitted_gate_open = Some(gate_open);
-            if let Some(cb) = &self.on_gate_state {
-                cb(gate_open);
-            }
-        }
-
-        if !gate_open {
-            self.gate_was_open = false;
-            if self.gate_pre_roll_frames > 0 {
-                if self.gate_pre_roll.len() >= self.gate_pre_roll_frames {
-                    self.gate_pre_roll.pop_front();
-                }
-                self.gate_pre_roll.push_back(chunk.samples.to_vec());
-            }
-            if self.policy != VadPolicy::Disabled {
-                let _ = self.vad.detector.push_frame(&self.zero_frame);
-            }
-            return;
-        }
-
-        if !self.gate_was_open {
-            self.gate_was_open = true;
-            while let Some(pre) = self.gate_pre_roll.pop_front() {
-                let len = pre.len();
-                self.process_vad_frame(&pre, len);
-            }
         }
 
         self.process_vad_frame(chunk.samples, chunk.valid_frames);

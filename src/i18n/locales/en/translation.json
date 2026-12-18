@@ -509,11 +509,6 @@
         "placeholder": "Select microphone...",
         "loading": "Loading..."
       },
-      "noiseGate": {
-        "title": "Silence Threshold",
-        "description": "Audio below this level is treated as silence and never sent for transcription. Set slightly above the resting microphone level.",
-        "off": "Off"
-      },
       "channel": {
         "title": "Input Channel",
         "description": "Select which input channel to record from. Use this if your audio interface has multiple inputs.",

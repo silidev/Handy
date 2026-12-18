@@ -20,8 +20,6 @@
   - Transcribe and paste speech so far in multiple segments without stopping the recording.
   - **Combined History Entry:** All partial segments and the final segment of a recording session are combined into a single history entry and audio file instead of creating separate entries per partial send.
   - **Graceful Cancel:** Pressing `Escape` or clicking the Cancel button while a partial transcription is still running stops recording immediately, finishes and pastes any in-flight partial transcriptions, and then cancels (overlay stays visible until done).
-- **Configurable Silence Threshold (Noise Gate) with Live Mic Meter**
-  - RMS dBFS silence gate under **General → Sound** with an overlaid live microphone level meter, cutting silence before VAD/remote server requests and discarding post-`Space` hangover tails without new speech.
 - **Always-Visible Floating Record Button**
   - Semi-transparent, draggable always-on-top trigger button with configurable opacity and size that starts recording without stealing focus and hides while the recording overlay is active.
 - **Shortcuts & Recording Controls**
@@ -33,6 +31,9 @@
 - **Recording Overlay:** Double-height overlay with configurable backdrop opacity (default `50%`), draggable from anywhere on the overlay surface; dedicated **Send Partial**, **Finish & Submit (Enter)**, and **Cancel** buttons; right-clicking cancels recording (no click-to-transcribe on the backdrop).
 - **Updater & Packaging:** Upstream auto-updater checks are disabled; fork builds are unsigned (`0.10.3-<N>`).
 - **Tray Click Opens History First:** Clicking the tray icon opens the main window directly on the **History** tab, horizontally centered at full work-area height.
+
+### Removed Features
+- **Configurable Silence / Recording Threshold (Noise Gate):** Removed to keep the UI and audio pipeline simpler. The final complete version (settings slider, live dB meter, overlay cutoff slider, 2 s gate hangover, and synchronized border indicator) is preserved in Git history at commit `c08ed855` (last noise-gate-specific fix: `e1d24522`).
 
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/WVBeWsNXK4)
 
