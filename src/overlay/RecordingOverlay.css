@@ -6,14 +6,10 @@
   /* Near-opaque app surface (theme.css --color-background at 98%). Auto-flips
      light/dark with --color-background, so no dark-mode override is needed. */
   --s-surface: color-mix(in srgb, var(--color-background) 98%, transparent);
-  /* Accent = logo pink; flips automatically via --color-logo-primary. */
-  --s-accent: var(--color-logo-primary);
+  /* Accent = floating mic button blue (#2ca8d2). */
+  --s-accent: #2ca8d2;
   /* The rest come from theme.css, which already follows the theme setting. */
-  --s-accent-soft: color-mix(
-    in srgb,
-    var(--color-logo-primary) 20%,
-    transparent
-  );
+  --s-accent-soft: color-mix(in srgb, var(--s-accent) 20%, transparent);
   --s-muted: var(--color-ink-2);
   --s-faint: var(--color-ink-3);
   --s-border: var(--color-line);
@@ -38,18 +34,18 @@
   :root {
     /* Opaque instead of 98%: looks the same. */
     --s-surface: var(--color-background);
-    --s-accent-soft: rgba(250, 162, 202, 0.2); /* light logo-primary at 20% */
+    --s-accent-soft: rgba(44, 168, 210, 0.2); /* #2ca8d2 at 20% */
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --s-accent-soft: rgba(242, 140, 187, 0.2); /* dark logo-primary at 20% */
+      --s-accent-soft: rgba(44, 168, 210, 0.2); /* #2ca8d2 at 20% */
     }
   }
   :root[data-theme="light"] {
-    --s-accent-soft: rgba(250, 162, 202, 0.2);
+    --s-accent-soft: rgba(44, 168, 210, 0.2);
   }
   :root[data-theme="dark"] {
-    --s-accent-soft: rgba(242, 140, 187, 0.2);
+    --s-accent-soft: rgba(44, 168, 210, 0.2);
   }
 }
 /* ============================================================
@@ -514,7 +510,7 @@
   position: absolute;
   inset-block: 0;
   left: 0;
-  background: #10b981;
+  background: var(--s-accent);
   transition: width 75ms linear;
 }
 .smeter-peak {
