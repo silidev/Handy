@@ -48,12 +48,12 @@ tauri_panel! {
 // width from 320 (--ov-rest-w) to 328 (--ov-work-w) and expands from center, so
 // the window must fit the widest state plus a little slack. The longest notice
 // titles need nearly all of it.
-const OVERLAY_WIDTH: f64 = 400.0;
-const OVERLAY_HEIGHT: f64 = 92.0;
+const OVERLAY_WIDTH: f64 = 550.0;
+const OVERLAY_HEIGHT: f64 = 108.0;
 
-// Actual is 440x158, just a little extra
-const OVERLAY_STREAM_WIDTH: f64 = 448.0;
-const OVERLAY_STREAM_HEIGHT: f64 = 160.0;
+// Actual is 580x180, just a little extra
+const OVERLAY_STREAM_WIDTH: f64 = 590.0;
+const OVERLAY_STREAM_HEIGHT: f64 = 180.0;
 
 const NOTICE_STATE: &str = "notice";
 const LIVE_NOTICE_STATE: &str = "live_notice";

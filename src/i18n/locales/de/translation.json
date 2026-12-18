@@ -1070,6 +1070,7 @@
     "processing": "Verarbeite...",
     "loadingModel": "Modell wird geladen...",
     "sendPartial": "Bisheriges senden (Aufnahme läuft weiter)",
+    "stop": "Stoppen, transkribieren & einfügen",
     "finishAndSubmit": "Beenden, einfügen & Enter senden",
     "pause": "Aufnahme pausieren",
     "resume": "Aufnahme fortsetzen",

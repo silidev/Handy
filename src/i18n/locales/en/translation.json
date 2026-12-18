@@ -1070,6 +1070,7 @@
     "processing": "Processing...",
     "loadingModel": "Loading model...",
     "sendPartial": "Send so far (keep recording)",
+    "stop": "Stop, transcribe & paste",
     "finishAndSubmit": "Finish, paste & press Enter",
     "pause": "Pause recording",
     "resume": "Resume recording",

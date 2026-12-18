@@ -325,46 +325,50 @@ const RecordingOverlay: React.FC = () => {
 
   // ---- Shared building blocks (one visual language for every overlay form) ----
   const meter = (
-    <div
-      className={`smeter ${captureReady ? "ready" : "arming"}`}
-      title={
-        gateEnabled
-          ? `${Math.round(levelDb)} dB / ${Math.round(thresholdDb)} dB`
-          : `${Math.round(levelDb)} dB`
-      }
-    >
-      <div className="smeter-track">
-        <span className="smeter-cap start" aria-hidden="true" />
-        <span className="smeter-cap end" aria-hidden="true" />
+    <div className="smeter-wrap">
+      <span className="smeter-label">cut</span>
+      <div
+        className={`smeter ${captureReady ? "ready" : "arming"}`}
+        title={
+          gateEnabled
+            ? `${Math.round(levelDb)} dB / ${Math.round(thresholdDb)} dB`
+            : `${Math.round(levelDb)} dB`
+        }
+      >
+        <div className="smeter-track">
+          <span className="smeter-cap start" aria-hidden="true" />
+          <span className="smeter-cap end" aria-hidden="true" />
+          <div
+            className={`smeter-fill ${passesGate ? "pass" : "gated"}`}
+            style={{ width: `${captureReady ? levelPercent : 0}%` }}
+          />
+          <div
+            className="smeter-peak"
+            style={{ left: `calc(${captureReady ? peakPercent : 0}% - 1px)` }}
+          />
+          <div
+            className={`smeter-thresh ${gateEnabled ? "on" : "off"}`}
+            style={{ left: `calc(${thresholdPercent}% - 1px)` }}
+          />
+        </div>
         <div
-          className={`smeter-fill ${passesGate ? "pass" : "gated"}`}
-          style={{ width: `${captureReady ? levelPercent : 0}%` }}
+          className={`smeter-thumb ${gateEnabled ? "on" : "off"}`}
+          style={{ left: `${thresholdPercent}%` }}
+          aria-hidden="true"
         />
-        <div
-          className="smeter-peak"
-          style={{ left: `calc(${captureReady ? peakPercent : 0}% - 1px)` }}
-        />
-        <div
-          className={`smeter-thresh ${gateEnabled ? "on" : "off"}`}
-          style={{ left: `calc(${thresholdPercent}% - 1px)` }}
+        <input
+          type="range"
+          min={DB_MIN}
+          max={DB_MAX}
+          step={1}
+          value={sliderValue}
+          onChange={handleThresholdChange}
+          aria-label={t("settings.sound.noiseGate.title")}
+          className="smeter-range"
+          style={{ width: `${dbToMeterPercent(DB_MAX)}%` }}
         />
       </div>
-      <div
-        className={`smeter-thumb ${gateEnabled ? "on" : "off"}`}
-        style={{ left: `${thresholdPercent}%` }}
-        aria-hidden="true"
-      />
-      <input
-        type="range"
-        min={DB_MIN}
-        max={DB_MAX}
-        step={1}
-        value={sliderValue}
-        onChange={handleThresholdChange}
-        aria-label={t("settings.sound.noiseGate.title")}
-        className="smeter-range"
-        style={{ width: `${dbToMeterPercent(DB_MAX)}%` }}
-      />
+      <span className="smeter-label">off</span>
     </div>
   );
 
@@ -379,16 +383,10 @@ const RecordingOverlay: React.FC = () => {
         commands.togglePauseRecording();
       }}
     >
-      {isPaused ? (
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx="8" cy="8" r="5" fill="#ef4444" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <rect x="4.5" y="3.5" width="2.5" height="9" rx="0.8" fill="currentColor" />
-          <rect x="9" y="3.5" width="2.5" height="9" rx="0.8" fill="currentColor" />
-        </svg>
-      )}
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="4.5" y="3.5" width="2.5" height="9" rx="0.8" fill="currentColor" />
+        <rect x="9" y="3.5" width="2.5" height="9" rx="0.8" fill="currentColor" />
+      </svg>
     </button>
   );
 
@@ -420,26 +418,19 @@ const RecordingOverlay: React.FC = () => {
     </button>
   );
 
-  const finishAndSubmitBtn = (
+  const stopBtn = (
     <button
-      className="sx sx-submit"
-      aria-label={t("overlay.finishAndSubmit")}
-      title={t("overlay.finishAndSubmit")}
+      className="sx sx-stop"
+      aria-label={t("overlay.stop")}
+      title={t("overlay.stop")}
       disabled={!captureReady}
       onClick={(e) => {
         e.stopPropagation();
-        commands.finishAndSubmitRecording();
+        commands.finishRecording();
       }}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path
-          d="M12.5 4.5 V8.5 H4 M4 8.5 L7.5 5 M4 8.5 L7.5 12"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
+        <rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" />
       </svg>
     </button>
   );
@@ -465,16 +456,22 @@ const RecordingOverlay: React.FC = () => {
     </button>
   );
 
-  // dot (left) | waveform (center) | timer + send + cancel (right) — same
-  // structure for pill & panel, so the Live morph is a pure width change.
+  // dot/pause (left) | meter (center) | timer + pause + send + stop + cancel (right)
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
-    <div className="sbase">
+    <div className="sbase sbase-listen">
       <div className="sbase-l">
-        <span
-          className={`sdot ${
-            isPaused ? "paused" : captureReady ? "ready" : "arming"
-          }`}
-        />
+        {isPaused ? (
+          <svg
+            className="sdot-paused-icon"
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <rect x="3.5" y="3" width="3" height="10" rx="1" fill="currentColor" />
+            <rect x="9.5" y="3" width="3" height="10" rx="1" fill="currentColor" />
+          </svg>
+        ) : (
+          <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
+        )}
       </div>
       {isPaused ? (
         <span className="spaused-label">{t("overlay.paused")}</span>
@@ -485,7 +482,7 @@ const RecordingOverlay: React.FC = () => {
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && pauseBtn}
         {showCancel && sendBtn}
-        {showCancel && finishAndSubmitBtn}
+        {showCancel && stopBtn}
         {showCancel && cancelBtn}
       </div>
     </div>
