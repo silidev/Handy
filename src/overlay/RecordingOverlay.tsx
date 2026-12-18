@@ -326,7 +326,6 @@ const RecordingOverlay: React.FC = () => {
   // ---- Shared building blocks (one visual language for every overlay form) ----
   const meter = (
     <div className="smeter-wrap">
-      <span className="smeter-label">cut</span>
       <div
         className={`smeter ${captureReady ? "ready" : "arming"}`}
         title={
@@ -355,7 +354,11 @@ const RecordingOverlay: React.FC = () => {
           className={`smeter-thumb ${gateEnabled ? "on" : "off"}`}
           style={{ left: `${thresholdPercent}%` }}
           aria-hidden="true"
-        />
+        >
+          <span className="smeter-label">cut</span>
+          <span className="smeter-thumb-bar" />
+          <span className="smeter-label">off</span>
+        </div>
         <input
           type="range"
           min={DB_MIN}
@@ -368,7 +371,6 @@ const RecordingOverlay: React.FC = () => {
           style={{ width: `${dbToMeterPercent(DB_MAX)}%` }}
         />
       </div>
-      <span className="smeter-label">off</span>
     </div>
   );
 
