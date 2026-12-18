@@ -911,16 +911,6 @@ pub fn change_floating_button_opacity_setting(app: AppHandle, opacity: f32) -> R
 
 #[tauri::command]
 #[specta::specta]
-pub fn change_send_partial_on_space_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
-    let mut settings = settings::get_settings(&app);
-    settings.send_partial_on_space = enabled;
-    settings::write_settings(&app, settings);
-    schedule_cancel_reconcile(&app);
-    Ok(())
-}
-
-#[tauri::command]
-#[specta::specta]
 pub fn change_floating_button_size_setting(app: AppHandle, size: u32) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.floating_button_size = size.clamp(32, 128);
@@ -1585,7 +1575,7 @@ pub fn change_noise_gate_threshold_db_setting(
     let clamped = threshold_db.map(|db| db.clamp(-60.0, -10.0));
     settings.noise_gate_threshold_db = clamped;
     settings::write_settings(&app, settings);
-    if let Some(rm) = app.try_state::<Arc<AudioRecordingManager>>() {
+    if let Some(rm) = app.try_state::<std::sync::Arc<crate::managers::audio::AudioRecordingManager>>() {
         rm.set_noise_gate_threshold_db(clamped);
     }
     Ok(())
