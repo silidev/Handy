@@ -1,4 +1,4 @@
-use crate::actions::{complete_unless_cancelled, process_transcription_output};
+use crate::actions::process_transcription_output;
 use crate::clipboard::PasteOptions;
 use crate::language_detection::LanguageDecision;
 use crate::managers::audio::AudioRecordingManager;
@@ -27,7 +27,6 @@ struct PartialJob {
     samples: Vec<f32>,
     live_rx: Option<LiveFlushHandle>,
     post_process: bool,
-    cancel_generation: u64,
 }
 
 enum QueueItem {
@@ -247,7 +246,6 @@ pub fn trigger_partial_send(app: &AppHandle) -> bool {
     let tm = app.state::<Arc<TranscriptionManager>>();
     let live_rx = tm.enqueue_live_flush(samples.len());
     let post_process = binding_id == "transcribe_with_post_process";
-    let cancel_generation = rm.cancel_generation();
 
     let pending = PENDING_PARTIALS.fetch_add(1, Ordering::SeqCst) + 1;
     emit_pending_state(app, pending);
@@ -257,7 +255,6 @@ pub fn trigger_partial_send(app: &AppHandle) -> bool {
         samples,
         live_rx,
         post_process,
-        cancel_generation,
     };
     if queue_sender().send(QueueItem::Partial(job)).is_err() {
         error!("Partial send queue closed unexpectedly");
@@ -291,15 +288,8 @@ async fn process_partial_job(job: PartialJob) {
         samples,
         live_rx,
         post_process,
-        cancel_generation,
     } = job;
     let _guard = PendingGuard(app.clone());
-
-    let rm = app.state::<Arc<AudioRecordingManager>>();
-    if rm.was_cancelled_since(cancel_generation) {
-        debug!("Partial send skipped: recording cancelled before transcription");
-        return;
-    }
 
     let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
     let hm = Arc::clone(&app.state::<Arc<HistoryManager>>());
@@ -310,11 +300,6 @@ async fn process_partial_job(job: PartialJob) {
         tm_for_transcribe.complete_partial(samples, live_rx)
     })
     .await;
-
-    if rm.was_cancelled_since(cancel_generation) {
-        debug!("Partial send cancelled before output handling");
-        return;
-    }
 
     let transcription = match transcription_result {
         Ok(Ok(t)) => t,
@@ -348,20 +333,7 @@ async fn process_partial_job(job: PartialJob) {
         language,
     } = transcription;
 
-    let Some(processed) = complete_unless_cancelled(
-        process_transcription_output(&app, &raw_text, post_process),
-        || rm.was_cancelled_since(cancel_generation),
-    )
-    .await
-    else {
-        debug!("Partial send cancelled during post-processing");
-        return;
-    };
-
-    if rm.was_cancelled_since(cancel_generation) {
-        debug!("Partial send cancelled before history/paste");
-        return;
-    }
+    let processed = process_transcription_output(&app, &raw_text, post_process).await;
 
     record_session_history(
         &hm,
@@ -374,17 +346,9 @@ async fn process_partial_job(job: PartialJob) {
     )
     .await;
 
-    let Some(final_text) = complete_unless_cancelled(
-        crate::transcription_hook::apply(&app, processed.final_text),
-        || rm.was_cancelled_since(cancel_generation),
-    )
-    .await
-    else {
-        debug!("Partial send cancelled during transcription hook");
-        return;
-    };
+    let final_text = crate::transcription_hook::apply(&app, processed.final_text).await;
 
-    if final_text.trim().is_empty() || rm.was_cancelled_since(cancel_generation) {
+    if final_text.trim().is_empty() {
         return;
     }
 

@@ -1650,6 +1650,7 @@ impl AudioRecordingManager {
                 *self.active_paused_samples.lock().unwrap() = None;
                 self.set_state(&mut state, RecordingState::Idle);
                 drop(state);
+                self.remove_mute();
 
                 if let Some(microphone) = self.recorder.lock().unwrap().as_ref() {
                     let samples = self.collect_recording(microphone);

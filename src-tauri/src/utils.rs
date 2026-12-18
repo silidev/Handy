@@ -269,16 +269,15 @@ pub fn cancel_current_operation(app: &AppHandle) {
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .is_ok()
     {
-        info!("Pending partial transcriptions active; discarding recording and waiting before cancelling");
-        let recording_was_active = audio_manager.discard_active_recording();
+        info!("Pending partial transcriptions active; cancelling recording and waiting before completing cancellation");
+        let recording_was_active = audio_manager.is_recording();
+        audio_manager.cancel_recording();
         set_tray_state(app, crate::tray::TrayIconState::Transcribing);
         crate::overlay::show_transcribing_overlay(app);
 
         let app_handle = app.clone();
         tauri::async_runtime::spawn(async move {
             crate::partial_send::wait_for_pending_partials().await;
-            let audio_manager = app_handle.state::<Arc<AudioRecordingManager>>();
-            audio_manager.cancel_recording();
             finish_cancellation(&app_handle, recording_was_active);
             CANCEL_DEFERRED.store(false, Ordering::SeqCst);
         });
