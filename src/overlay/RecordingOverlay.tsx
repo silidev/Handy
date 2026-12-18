@@ -424,7 +424,7 @@ const RecordingOverlay: React.FC = () => {
 
   const cancelBtn = (
     <button
-      className="sx"
+      className="sx sx-cancel"
       aria-label={t("tray.cancel")}
       title={t("tray.cancel")}
       onClick={(e) => {
@@ -432,14 +432,10 @@ const RecordingOverlay: React.FC = () => {
         commands.cancelOperation();
       }}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path
-          d="M4 4 L12 12 M12 4 L4 12"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-      </svg>
+      <span className="sx-cancel-text" aria-hidden="true">
+        <span>AB-</span>
+        <span>ORT</span>
+      </span>
     </button>
   );
 
