@@ -370,9 +370,6 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             "copy_last_transcript" => {
                 tray::copy_last_transcript(app);
             }
-            "toggle_monitor_mode" => {
-                tray::toggle_monitor_mode(app);
-            }
             "open_volume_popup" => {
                 volume_popup::show_volume_popup(app);
             }
@@ -938,6 +935,7 @@ pub fn run(cli_args: CliArgs) {
             volume_popup::get_volume_settings,
             volume_popup::set_mic_input_gain_db,
             volume_popup::set_monitor_volume_db,
+            volume_popup::set_monitor_mode,
             volume_popup::close_volume_popup,
         ])
         .events(collect_events![

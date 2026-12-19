@@ -521,31 +521,21 @@ const RecordingOverlay: React.FC = () => {
     </span>
   );
 
-  // history + paste + dot/pause + target app (left) | meter (center) | timer + pause + send + stop + cancel (right)
+  // history + paste (left) | target app over meter/paused (center) | timer + pause + send + stop + cancel (right)
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase sbase-listen">
       <div className="sbase-l">
         {historyBtn}
         {pasteBtn}
-        {isPaused ? (
-          <svg
-            className="sdot-paused-icon"
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-          >
-            <rect x="3.5" y="3" width="3" height="10" rx="1" fill="currentColor" />
-            <rect x="9.5" y="3" width="3" height="10" rx="1" fill="currentColor" />
-          </svg>
-        ) : (
-          <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
-        )}
-        {targetAppBadge}
       </div>
-      {isPaused ? (
-        <span className="spaused-label">{t("overlay.paused")}</span>
-      ) : (
-        meter
-      )}
+      <div className="sbase-center">
+        {targetAppBadge}
+        {isPaused ? (
+          <span className="spaused-label">{t("overlay.paused")}</span>
+        ) : (
+          meter
+        )}
+      </div>
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && pauseBtn}

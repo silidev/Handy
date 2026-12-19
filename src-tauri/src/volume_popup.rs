@@ -9,7 +9,7 @@ use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindowBuilder};
 
 const VOLUME_POPUP_LABEL: &str = "volume_popup";
 const POPUP_WIDTH: f64 = 320.0;
-const POPUP_HEIGHT: f64 = 204.0;
+const POPUP_HEIGHT: f64 = 244.0;
 const MARGIN_RIGHT: f64 = 20.0;
 const MARGIN_BOTTOM: f64 = 20.0;
 
@@ -17,6 +17,7 @@ const MARGIN_BOTTOM: f64 = 20.0;
 pub struct VolumeSettings {
     pub mic_input_gain_db: f32,
     pub monitor_volume_db: f32,
+    pub monitor_mode: bool,
 }
 
 fn default_position(app_handle: &AppHandle) -> Option<(i32, i32)> {
@@ -74,6 +75,7 @@ pub fn get_volume_settings(app: AppHandle) -> VolumeSettings {
     VolumeSettings {
         mic_input_gain_db: audio_monitor::clamp_mic_input_gain_db(s.mic_input_gain_db),
         monitor_volume_db: audio_monitor::clamp_monitor_volume_db(s.monitor_volume_db),
+        monitor_mode: audio_monitor::is_enabled(),
     }
 }
 
@@ -81,6 +83,9 @@ pub fn get_volume_settings(app: AppHandle) -> VolumeSettings {
 #[specta::specta]
 pub fn set_mic_input_gain_db(app: AppHandle, db: f32) -> Result<f32, String> {
     let clamped = audio_monitor::set_mic_input_gain_db(db);
+    if clamped > 0.0 {
+        audio_monitor::ensure_system_mic_max_volume(&app);
+    }
     let mut s = settings::get_settings(&app);
     s.mic_input_gain_db = clamped;
     settings::write_settings(&app, s);
@@ -95,6 +100,13 @@ pub fn set_monitor_volume_db(app: AppHandle, db: f32) -> Result<f32, String> {
     s.monitor_volume_db = clamped;
     settings::write_settings(&app, s);
     Ok(clamped)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_monitor_mode(app: AppHandle, enabled: bool) -> bool {
+    audio_monitor::set_enabled(&app, enabled);
+    audio_monitor::is_enabled()
 }
 
 #[tauri::command]

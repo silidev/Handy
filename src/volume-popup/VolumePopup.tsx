@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 interface VolumeSettings {
   mic_input_gain_db: number;
   monitor_volume_db: number;
+  monitor_mode: boolean;
 }
 
 const formatDb = (db: number): string => {
@@ -15,16 +16,24 @@ const formatDb = (db: number): string => {
 const VolumePopup: React.FC = () => {
   const [micGainDb, setMicGainDb] = useState(0);
   const [monitorDb, setMonitorDb] = useState(0);
+  const [monitorMode, setMonitorMode] = useState(false);
 
-  useEffect(() => {
+  const refreshSettings = () => {
     invoke<VolumeSettings>("get_volume_settings")
       .then((s) => {
         setMicGainDb(s.mic_input_gain_db);
         setMonitorDb(s.monitor_volume_db);
+        setMonitorMode(s.monitor_mode);
       })
       .catch((err) => {
         console.error("Failed to load volume settings:", err);
       });
+  };
+
+  useEffect(() => {
+    refreshSettings();
+    window.addEventListener("focus", refreshSettings);
+    return () => window.removeEventListener("focus", refreshSettings);
   }, []);
 
   const updateMicGain = (db: number) => {
@@ -39,6 +48,15 @@ const VolumePopup: React.FC = () => {
     invoke<number>("set_monitor_volume_db", { db }).catch((err) => {
       console.error("Failed to save monitor volume:", err);
     });
+  };
+
+  const toggleMonitorMode = (enabled: boolean) => {
+    setMonitorMode(enabled);
+    invoke<boolean>("set_monitor_mode", { enabled })
+      .then((actual) => setMonitorMode(actual))
+      .catch((err) => {
+        console.error("Failed to toggle monitor mode:", err);
+      });
   };
 
   const closePopup = () => {
@@ -94,6 +112,17 @@ const VolumePopup: React.FC = () => {
           className="volume-slider"
         />
       </div>
+
+      <label htmlFor="monitorModeCheckbox" className="volume-checkbox-row">
+        <input
+          id="monitorModeCheckbox"
+          type="checkbox"
+          checked={monitorMode}
+          onChange={(e) => toggleMonitorMode(e.target.checked)}
+          className="volume-checkbox"
+        />
+        <span>Monitor Mode</span>
+      </label>
 
       <div className="volume-control">
         <div className="volume-row">

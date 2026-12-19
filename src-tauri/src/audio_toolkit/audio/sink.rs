@@ -351,7 +351,6 @@ impl Sink for CaptureSink {
         } else {
             (chunk.samples, &chunk.samples[..chunk.valid_frames])
         };
-        crate::audio_monitor::push_frame(real);
         if let Some(levels) = self.visualizer.feed(real) {
             (self.on_levels)(levels);
         }

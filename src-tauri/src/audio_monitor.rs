@@ -1,11 +1,12 @@
-//! Live microphone-to-output monitoring ("Monitor Mode"), toggled from the tray.
+//! Live microphone-to-output monitoring ("Monitor Mode"), toggled from the volume popup.
 //! Disabled by default on startup; feedback prevention is left to the user.
 
 use crate::audio_toolkit::audio::output_device_name;
 use crate::audio_toolkit::constants;
 use crate::managers::audio::AudioRecordingManager;
 use crate::settings;
-use log::{debug, error, warn};
+use handy_recorder::{AudioChunk, Channels, Recorder, RecorderConfig, Sink};
+use log::{debug, error, info, warn};
 use rodio::cpal::traits::HostTrait;
 use rodio::{ChannelCount, DeviceSinkBuilder, Sample, SampleRate, Source};
 use std::collections::VecDeque;
@@ -86,8 +87,111 @@ static MONITOR_ENABLED: AtomicBool = AtomicBool::new(false);
 static MONITOR_STATE: Mutex<Option<MonitorHandle>> = Mutex::new(None);
 
 struct MonitorHandle {
-    tx: mpsc::SyncSender<Vec<f32>>,
     stop: Arc<AtomicBool>,
+}
+
+struct MonitorCaptureSink {
+    tx: mpsc::SyncSender<Vec<f32>>,
+    gain_buffer: Vec<f32>,
+}
+
+impl Sink for MonitorCaptureSink {
+    fn process_chunk(&mut self, chunk: AudioChunk<'_>) {
+        if chunk.valid_frames == 0 {
+            return;
+        }
+        let raw = &chunk.samples[..chunk.valid_frames];
+        let gain = mic_input_gain_linear();
+        let frame = if (gain - 1.0).abs() > 1e-4 {
+            self.gain_buffer.clear();
+            self.gain_buffer.extend(raw.iter().map(|&s| (s * gain).clamp(-1.0, 1.0)));
+            self.gain_buffer.clone()
+        } else {
+            raw.to_vec()
+        };
+        let _ = self.tx.try_send(frame);
+    }
+}
+
+fn resolve_monitor_input_device(selected_microphone: Option<&str>) -> Option<String> {
+    let name = selected_microphone?.trim();
+    if name.is_empty() || name == "Default" {
+        return None;
+    }
+    match handy_recorder::list_input_devices() {
+        Ok(devices) => devices.into_iter().find(|d| d.name == name).map(|d| d.id),
+        Err(e) => {
+            warn!("Failed to list input devices for monitor mode: {e}");
+            None
+        }
+    }
+}
+
+pub fn ensure_system_mic_max_volume(app: &AppHandle) {
+    #[cfg(target_os = "windows")]
+    {
+        let device_id =
+            resolve_monitor_input_device(settings::get_settings(app).selected_microphone.as_deref());
+        unsafe {
+            use windows::core::PCWSTR;
+            use windows::Win32::{
+                Media::Audio::{
+                    eCapture, eMultimedia, Endpoints::IAudioEndpointVolume, IMMDeviceEnumerator,
+                    MMDeviceEnumerator,
+                },
+                System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED},
+            };
+
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let Ok(all_devices): Result<IMMDeviceEnumerator, _> =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+            else {
+                return;
+            };
+
+            let device = device_id
+                .as_deref()
+                .and_then(|id| {
+                    let wide: Vec<u16> = id.encode_utf16().chain(std::iter::once(0)).collect();
+                    all_devices.GetDevice(PCWSTR(wide.as_ptr())).ok()
+                })
+                .or_else(|| all_devices.GetDefaultAudioEndpoint(eCapture, eMultimedia).ok());
+
+            let Some(device) = device else {
+                return;
+            };
+            let Ok(volume) = device.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None) else {
+                return;
+            };
+
+            if let Ok(muted) = volume.GetMute() {
+                if muted.as_bool() {
+                    if let Err(e) = volume.SetMute(false, std::ptr::null()) {
+                        warn!("Failed to unmute system microphone: {e}");
+                    } else {
+                        info!("Unmuted system microphone because mic input gain > 0 dB");
+                    }
+                }
+            }
+
+            if let Ok(level) = volume.GetMasterVolumeLevelScalar() {
+                if level < 0.999 {
+                    if let Err(e) = volume.SetMasterVolumeLevelScalar(1.0, std::ptr::null()) {
+                        warn!("Failed to set system microphone volume to 100%: {e}");
+                    } else {
+                        info!(
+                            "Set system microphone volume from {:.0}% to 100% (mic gain > 0 dB)",
+                            level * 100.0
+                        );
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+    }
 }
 
 struct LiveMonitorSource {
@@ -138,18 +242,6 @@ pub fn is_enabled() -> bool {
     MONITOR_ENABLED.load(Ordering::Acquire)
 }
 
-pub fn push_frame(samples: &[f32]) {
-    if !MONITOR_ENABLED.load(Ordering::Acquire) || samples.is_empty() {
-        return;
-    }
-    let Ok(guard) = MONITOR_STATE.try_lock() else {
-        return;
-    };
-    if let Some(handle) = guard.as_ref() {
-        let _ = handle.tx.try_send(samples.to_vec());
-    }
-}
-
 pub fn set_enabled(app: &AppHandle, enabled: bool) {
     let mut guard = MONITOR_STATE.lock().unwrap_or_else(|e| e.into_inner());
     if !enabled {
@@ -172,12 +264,15 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) {
         return;
     }
 
-    let selected_device = settings::get_settings(app).selected_output_device;
-    let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(CHANNEL_CAPACITY);
+    let s = settings::get_settings(app);
+    let selected_microphone = s.selected_microphone;
+    let selected_channel = s.selected_microphone_channel;
+    let airpods_mode = s.airpods_mode;
+    let selected_device = s.selected_output_device;
     let stop = Arc::new(AtomicBool::new(false));
     let stop_thread = Arc::clone(&stop);
 
-    *guard = Some(MonitorHandle { tx, stop });
+    *guard = Some(MonitorHandle { stop });
     MONITOR_ENABLED.store(true, Ordering::Release);
     debug!("Monitor mode enabled");
     drop(guard);
@@ -186,7 +281,13 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) {
     }
 
     thread::spawn(move || {
-        if let Err(err) = run_monitor_thread(selected_device, rx, stop_thread.clone()) {
+        if let Err(err) = run_monitor_thread(
+            selected_microphone,
+            selected_channel,
+            airpods_mode,
+            selected_device,
+            stop_thread.clone(),
+        ) {
             error!("Monitor mode playback failed: {err}");
             stop_thread.store(true, Ordering::Release);
             MONITOR_ENABLED.store(false, Ordering::Release);
@@ -199,10 +300,38 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) {
 }
 
 fn run_monitor_thread(
+    selected_microphone: Option<String>,
+    selected_channel: Option<u16>,
+    airpods_mode: bool,
     selected_device: Option<String>,
-    rx: mpsc::Receiver<Vec<f32>>,
     stop: Arc<AtomicBool>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(CHANNEL_CAPACITY);
+    let input_device = resolve_monitor_input_device(selected_microphone.as_deref());
+    let make_config = |channels: Channels| RecorderConfig {
+        device: input_device.clone(),
+        channels,
+        frames_per_chunk: Some(512),
+        take_headset: airpods_mode,
+        ..RecorderConfig::speech()
+    };
+
+    let recorder = match Recorder::<MonitorCaptureSink>::open(make_config(
+        selected_channel.map_or(Channels::MixToMono, Channels::Only),
+    )) {
+        Ok(r) => r,
+        Err(err) if selected_channel.is_some() => {
+            warn!("Monitor recorder failed on selected channel ({err}), falling back to mono mix");
+            Recorder::<MonitorCaptureSink>::open(make_config(Channels::MixToMono))?
+        }
+        Err(err) => return Err(Box::new(err)),
+    };
+
+    recorder.start(MonitorCaptureSink {
+        tx,
+        gain_buffer: Vec::with_capacity(512),
+    })?;
+
     let sink_builder = match selected_device.as_deref() {
         Some(name) if name != "Default" => {
             let host = crate::audio_toolkit::get_cpal_host();
@@ -232,6 +361,7 @@ fn run_monitor_thread(
     while !stop.load(Ordering::Acquire) {
         thread::sleep(Duration::from_millis(50));
     }
+    let _ = recorder.stop();
     Ok(())
 }
 
