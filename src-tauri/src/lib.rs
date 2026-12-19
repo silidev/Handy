@@ -33,6 +33,7 @@ mod settings;
 mod shortcut;
 mod signal_handle;
 mod system_languages;
+mod system_playback;
 mod text_field_focus;
 mod transcription_coordinator;
 mod transcription_hook;
@@ -943,6 +944,10 @@ pub fn run(cli_args: CliArgs) {
             volume_popup::set_monitor_volume_db,
             volume_popup::set_monitor_mode,
             volume_popup::close_volume_popup,
+            volume_popup::get_playback_devices_state,
+            volume_popup::set_system_playback_device,
+            volume_popup::set_playback_favorites,
+            volume_popup::set_volume_popup_expanded,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,

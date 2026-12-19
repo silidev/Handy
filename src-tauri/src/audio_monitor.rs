@@ -242,6 +242,13 @@ pub fn is_enabled() -> bool {
     MONITOR_ENABLED.load(Ordering::Acquire)
 }
 
+pub fn restart_if_enabled(app: &AppHandle) {
+    if is_enabled() {
+        set_enabled(app, false);
+        set_enabled(app, true);
+    }
+}
+
 pub fn set_enabled(app: &AppHandle, enabled: bool) {
     let mut guard = MONITOR_STATE.lock().unwrap_or_else(|e| e.into_inner());
     if !enabled {

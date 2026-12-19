@@ -647,6 +647,18 @@ pub struct AppSettings {
     /// Monitor output volume offset in dB (-24.0..=24.0), applied only to live monitor playback.
     #[serde(default)]
     pub monitor_volume_db: f32,
+    /// First favorite Windows playback device shown in the volume popup.
+    #[serde(default)]
+    pub playback_favorite_1: Option<PlaybackDeviceFavorite>,
+    /// Second favorite Windows playback device shown in the volume popup.
+    #[serde(default)]
+    pub playback_favorite_2: Option<PlaybackDeviceFavorite>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct PlaybackDeviceFavorite {
+    pub id: String,
+    pub name: String,
 }
 
 fn default_model() -> String {
@@ -1223,6 +1235,8 @@ pub fn get_default_settings() -> AppSettings {
         remote_asr_api_keys: default_remote_asr_api_keys(),
         mic_input_gain_db: 0.0,
         monitor_volume_db: 0.0,
+        playback_favorite_1: None,
+        playback_favorite_2: None,
     }
 }
 
