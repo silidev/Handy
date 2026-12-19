@@ -266,7 +266,7 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) {
 
     let s = settings::get_settings(app);
     let selected_microphone = s.selected_microphone;
-    let selected_channel = s.selected_microphone_channel;
+    let selected_channel = s.selected_channel;
     let airpods_mode = s.airpods_mode;
     let selected_device = s.selected_output_device;
     let stop = Arc::new(AtomicBool::new(false));
