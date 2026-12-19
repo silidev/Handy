@@ -701,6 +701,18 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
         true,
         None::<&str>,
     )?;
+    let show_floating_button_label = if strings.show_floating_button.is_empty() {
+        get_tray_translations(Some("en".to_string())).show_floating_button
+    } else {
+        strings.show_floating_button.clone()
+    };
+    let show_floating_button_i = MenuItem::with_id(
+        app,
+        "show_floating_button",
+        &show_floating_button_label,
+        true,
+        None::<&str>,
+    )?;
     let quit_i = MenuItem::with_id(app, "quit", &strings.quit, true, quit_accelerator)?;
     let separator = || PredefinedMenuItem::separator(app);
 
@@ -755,6 +767,7 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &separator()?,
                 &copy_last_transcript_i,
                 &volume_controls_i,
+                &show_floating_button_i,
                 &separator()?,
                 &model_submenu,
                 &unload_model_i,
@@ -765,9 +778,9 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &quit_i,
             ],
         )?;
-        // Right below the model submenu: version, separator, copy, volume, separator, model.
+        // Right below the model submenu: version, separator, copy, volume, button, separator, model.
         if let Some(language) = &inputs.language {
-            menu.insert(&language_submenu(app, &strings, language)?, 6)?;
+            menu.insert(&language_submenu(app, &strings, language)?, 7)?;
         }
         menu
     };

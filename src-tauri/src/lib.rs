@@ -373,6 +373,12 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             "open_volume_popup" => {
                 volume_popup::show_volume_popup(app);
             }
+            "show_floating_button" => {
+                if !floating_button::is_floating_button_created(app) {
+                    floating_button::create_floating_button(app);
+                }
+                floating_button::force_show_floating_button(app);
+            }
             "unload_model" => {
                 let transcription_manager = app.state::<Arc<TranscriptionManager>>();
                 if !transcription_manager.is_model_loaded() {

@@ -4,7 +4,7 @@ use tauri::AppHandle;
 mod imp {
     use crate::floating_button;
     use crate::overlay;
-    use log::debug;
+    use log::{debug, warn};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
     use tauri::AppHandle;
@@ -233,12 +233,13 @@ mod imp {
                     unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }.ok();
 
                 let Some(automation) = automation else {
-                    debug!("UIA initialization failed; keeping floating button fail-open");
+                    warn!("UIA initialization failed; keeping floating button fail-open");
                     return;
                 };
 
                 let own_pid = std::process::id();
                 let mut consecutive_hide: u8 = 0;
+                let mut last_decision: Option<FocusDecision> = None;
 
                 loop {
                     std::thread::sleep(POLL_INTERVAL);
@@ -252,7 +253,13 @@ mod imp {
                         continue;
                     }
 
-                    match evaluate_focus(&automation, own_pid) {
+                    let decision = evaluate_focus(&automation, own_pid);
+                    if last_decision != Some(decision) {
+                        debug!("text-field focus decision changed: {decision:?}");
+                        last_decision = Some(decision);
+                    }
+
+                    match decision {
                         FocusDecision::Allow => {
                             consecutive_hide = 0;
                             floating_button::set_focus_allows_button(&app_handle, true);

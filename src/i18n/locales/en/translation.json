@@ -4,6 +4,7 @@
     "checkUpdates": "Check for Updates...",
     "copyLastTranscript": "Copy Last Transcript",
     "volumeControls": "Volume Controls...",
+    "showFloatingButton": "Show Recording Button",
     "unloadModel": "Unload Model",
     "model": "Model",
     "quit": "Quit",
