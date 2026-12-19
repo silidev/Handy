@@ -166,6 +166,25 @@ pub fn get_cursor_position(app_handle: &AppHandle) -> Option<(i32, i32)> {
     enigo.location().ok()
 }
 
+/// Releases modifier keys that may still be held down when a global shortcut
+/// (e.g. `Ctrl+Win+Enter`) triggered the paste, preventing chords like `Ctrl+Win+V`.
+fn release_conflicting_modifiers(enigo: &mut Enigo, keep_ctrl: bool, keep_shift: bool) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = enigo.key(Key::Meta, enigo::Direction::Release);
+        let _ = enigo.key(Key::Other(0x5C), enigo::Direction::Release); // VK_RWIN
+        let _ = enigo.key(Key::Alt, enigo::Direction::Release);
+        if !keep_ctrl {
+            let _ = enigo.key(Key::Control, enigo::Direction::Release);
+        }
+        if !keep_shift {
+            let _ = enigo.key(Key::Shift, enigo::Direction::Release);
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = (enigo, keep_ctrl, keep_shift);
+}
+
 /// Sends a Ctrl+V or Cmd+V paste command using platform-specific virtual key codes.
 /// This ensures the paste works regardless of keyboard layout (e.g., Russian, AZERTY, DVORAK).
 /// Note: On Wayland, this may not work - callers should check for Wayland and use alternative methods.
@@ -177,6 +196,8 @@ pub fn get_cursor_position(app_handle: &AppHandle) -> Option<(i32, i32)> {
 /// against those. Callers that can detect a failed chord (e.g. the
 /// receipt-sequenced paste path) may use a much shorter hold.
 pub fn send_paste_ctrl_v(enigo: &mut Enigo, hold_ms: u64) -> Result<(), String> {
+    release_conflicting_modifiers(enigo, true, false);
+
     // Platform-specific key definitions
     #[cfg(target_os = "macos")]
     let (modifier_key, v_key_code) = (Key::Meta, macos::command_v_key());
@@ -206,6 +227,8 @@ pub fn send_paste_ctrl_v(enigo: &mut Enigo, hold_ms: u64) -> Result<(), String> 
 /// This is commonly used in terminal applications on Linux to paste without formatting.
 /// Note: On Wayland, this may not work - callers should check for Wayland and use alternative methods.
 pub fn send_paste_ctrl_shift_v(enigo: &mut Enigo, hold_ms: u64) -> Result<(), String> {
+    release_conflicting_modifiers(enigo, true, true);
+
     // Platform-specific key definitions
     #[cfg(target_os = "macos")]
     let (modifier_key, v_key_code) = (Key::Meta, macos::command_v_key());
@@ -241,6 +264,8 @@ pub fn send_paste_ctrl_shift_v(enigo: &mut Enigo, hold_ms: u64) -> Result<(), St
 /// This is more universal for terminal applications and legacy software.
 /// Note: On Wayland, this may not work - callers should check for Wayland and use alternative methods.
 pub fn send_paste_shift_insert(enigo: &mut Enigo, hold_ms: u64) -> Result<(), String> {
+    release_conflicting_modifiers(enigo, false, true);
+
     #[cfg(target_os = "windows")]
     let insert_key_code = Key::Other(0x2D); // VK_INSERT
                                             // On Linux `Key::Other` is a keysym, and 0x76 is XK_v: that pressed Shift+V

@@ -1000,6 +1000,9 @@ impl ShortcutAction for TranscribeAction {
                                             && submit_modifiers != 0
                                             && matches!(paste_res, Ok(utils::PasteOutcome::Pasted))
                                         {
+                                            // Match the auto_submit settle delay in clipboard.rs so
+                                            // slower target apps finish handling Ctrl+V before submit.
+                                            std::thread::sleep(Duration::from_millis(50));
                                             if let Err(err) =
                                                 crate::clipboard::send_enter_key_with_modifiers(
                                                     &ah_clone,
