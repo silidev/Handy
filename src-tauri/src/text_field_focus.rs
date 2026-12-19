@@ -60,11 +60,14 @@ mod imp {
             return FocusDecision::Allow;
         }
 
-        if control_type == UIA_EditControlTypeId
-            || control_type == UIA_DocumentControlTypeId
-            || control_type == UIA_ComboBoxControlTypeId
-        {
+        if control_type == UIA_EditControlTypeId || control_type == UIA_ComboBoxControlTypeId {
             return FocusDecision::Allow;
+        }
+
+        // Document elements without a writable ValuePattern or Win32 caret (e.g. read-only web
+        // pages / PDFs) should hide; editable ones are allowed above via has_writable_value/caret.
+        if control_type == UIA_DocumentControlTypeId {
+            return FocusDecision::Hide;
         }
 
         // Generic containers: fail-open for terminals/custom editors, except known shell surfaces
@@ -284,13 +287,17 @@ mod imp {
         use super::*;
 
         #[test]
-        fn edit_and_document_are_allowed() {
+        fn edit_is_allowed_and_document_requires_writable_value() {
             assert_eq!(
                 classify_control_type(UIA_EditControlTypeId, false, true, false),
                 FocusDecision::Allow
             );
             assert_eq!(
                 classify_control_type(UIA_DocumentControlTypeId, false, true, false),
+                FocusDecision::Hide
+            );
+            assert_eq!(
+                classify_control_type(UIA_DocumentControlTypeId, true, true, false),
                 FocusDecision::Allow
             );
         }
