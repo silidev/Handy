@@ -459,9 +459,15 @@ const RecordingOverlay: React.FC = () => {
       ) : (
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path
-            d="M3 8 L12.5 8 M8.5 4 L12.5 8 L8.5 12"
+            d="M2.5 6.2v3.6M5 4.2v7.6M7.5 6.2v3.6"
             stroke="currentColor"
-            strokeWidth="1.6"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M9.6 8h4.1M11.6 5.8L13.8 8l-2.2 2.2"
+            stroke="currentColor"
+            strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"
             fill="none"
@@ -471,37 +477,24 @@ const RecordingOverlay: React.FC = () => {
     </button>
   );
 
-  const stopBtn = (
-    <button
-      className="sx sx-stop"
-      aria-label={t("overlay.stop")}
-      title={t("overlay.stop")}
-      disabled={!captureReady}
-      onClick={(e) => {
-        e.stopPropagation();
-        commands.finishRecording();
-      }}
-    >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" />
-      </svg>
-    </button>
-  );
-
   const cancelBtn = (
     <button
       className="sx sx-cancel"
-      aria-label={t("tray.cancel")}
-      title={t("tray.cancel")}
+      aria-label={t("common.close")}
+      title={t("common.close")}
       onClick={(e) => {
         e.stopPropagation();
         commands.cancelOperation();
       }}
     >
-      <span className="sx-cancel-text" aria-hidden="true">
-        <span>AB-</span>
-        <span>ORT</span>
-      </span>
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M4 4 L12 12 M12 4 L4 12"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      </svg>
     </button>
   );
 
@@ -521,7 +514,7 @@ const RecordingOverlay: React.FC = () => {
     </span>
   );
 
-  // history + paste (left) | target app over meter/paused (center) | timer + pause + send + stop + cancel (right)
+  // history + paste (left) | target app over meter/paused (center) | timer + pause + send + cancel (right)
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase sbase-listen">
       <div className="sbase-l">
@@ -540,7 +533,6 @@ const RecordingOverlay: React.FC = () => {
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && pauseBtn}
         {showCancel && sendBtn}
-        {showCancel && stopBtn}
         {showCancel && cancelBtn}
       </div>
     </div>

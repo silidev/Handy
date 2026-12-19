@@ -1103,7 +1103,7 @@
     "transcribing": "Transcribing...",
     "processing": "Processing...",
     "loadingModel": "Loading model...",
-    "sendPartial": "Send so far (keep recording)",
+    "sendPartial": "Transcribe (keep recording)",
     "stop": "Stop, transcribe & paste",
     "finishAndSubmit": "Finish, paste & press Enter",
     "pause": "Pause recording",
