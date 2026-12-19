@@ -719,7 +719,9 @@ fn show_overlay_state(app_handle: &AppHandle, state: &str) {
         return;
     }
     OVERLAY_SESSION_SHOWING.store(true, Ordering::SeqCst);
+    OVERLAY_WINDOW_VISIBLE.store(true, Ordering::SeqCst);
     OVERLAY_SESSION_LIVE.store(is_live_state(state), Ordering::SeqCst);
+    crate::floating_button::hide_floating_button(app_handle);
     refresh_target_app(app_handle);
     start_target_app_watcher(app_handle);
 
@@ -1034,7 +1036,9 @@ pub fn hide_recording_overlay(app_handle: &AppHandle) {
         let app_clone = app_handle.clone();
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(300));
-            if OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst) != scheduled_at {
+            if OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst) != scheduled_at
+                || OVERLAY_SESSION_SHOWING.load(Ordering::SeqCst)
+            {
                 log::debug!("Skipping stale overlay hide: a newer session is showing the overlay");
                 return;
             }

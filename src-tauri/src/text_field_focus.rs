@@ -251,7 +251,14 @@ mod imp {
                         consecutive_hide = 0;
                         continue;
                     }
-                    if overlay::is_session_showing() || floating_button::is_force_visible() {
+                    if overlay::is_overlay_visible() {
+                        consecutive_hide = 0;
+                        if floating_button::is_floating_button_visible(&app_handle) {
+                            floating_button::hide_floating_button(&app_handle);
+                        }
+                        continue;
+                    }
+                    if floating_button::is_force_visible() {
                         consecutive_hide = 0;
                         continue;
                     }

@@ -54,6 +54,22 @@ fn configure_no_activate(window: &tauri::webview::WebviewWindow) {
     });
 }
 
+fn should_button_be_visible_for(
+    overlay_visible: bool,
+    force_visible: bool,
+    focus_allows: bool,
+) -> bool {
+    !overlay_visible && (force_visible || focus_allows)
+}
+
+fn should_button_be_visible() -> bool {
+    should_button_be_visible_for(
+        crate::overlay::is_overlay_visible(),
+        FORCE_VISIBLE.load(Ordering::SeqCst),
+        FOCUS_ALLOWS_BUTTON.load(Ordering::SeqCst),
+    )
+}
+
 #[cfg(target_os = "windows")]
 fn show_topmost_no_activate(window: &tauri::webview::WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -62,6 +78,9 @@ fn show_topmost_no_activate(window: &tauri::webview::WebviewWindow) {
 
     let win = window.clone();
     let _ = window.run_on_main_thread(move || {
+        if !should_button_be_visible() {
+            return;
+        }
         if let Ok(hwnd) = win.hwnd() {
             unsafe {
                 let _ = SetWindowPos(
@@ -226,10 +245,7 @@ pub fn set_focus_allows_button(app_handle: &AppHandle, allows: bool) {
 
 /// Shows the floating trigger button without stealing focus.
 pub fn show_floating_button(app_handle: &AppHandle) {
-    if crate::overlay::is_overlay_visible() {
-        return;
-    }
-    if !FORCE_VISIBLE.load(Ordering::SeqCst) && !FOCUS_ALLOWS_BUTTON.load(Ordering::SeqCst) {
+    if !should_button_be_visible() {
         return;
     }
     if let Some(window) = app_handle.get_webview_window(FLOATING_BUTTON_LABEL) {
@@ -244,6 +260,32 @@ pub fn show_floating_button(app_handle: &AppHandle) {
 /// Hides the floating trigger button (e.g., while the recording overlay is visible).
 pub fn hide_floating_button(app_handle: &AppHandle) {
     if let Some(window) = app_handle.get_webview_window(FLOATING_BUTTON_LABEL) {
+        #[cfg(target_os = "windows")]
+        {
+            use windows::Win32::UI::WindowsAndMessaging::{
+                SetWindowPos, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+            };
+
+            let win = window.clone();
+            let _ = window.run_on_main_thread(move || {
+                let _ = win.hide();
+                if let Ok(hwnd) = win.hwnd() {
+                    unsafe {
+                        let _ = SetWindowPos(
+                            hwnd,
+                            None,
+                            0,
+                            0,
+                            0,
+                            0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW,
+                        );
+                    }
+                }
+            });
+        }
+
+        #[cfg(not(target_os = "windows"))]
         let _ = window.hide();
     }
 }
@@ -317,3 +359,29 @@ pub fn apply_floating_button_appearance(app_handle: &AppHandle) {
 
 #[allow(dead_code)]
 fn _unused(_: PhysicalSize<u32>) {}
+
+#[cfg(test)]
+mod tests {
+    use super::should_button_be_visible_for;
+
+    #[test]
+    fn hidden_whenever_overlay_is_visible() {
+        for force_visible in [false, true] {
+            for focus_allows in [false, true] {
+                assert!(!should_button_be_visible_for(
+                    true,
+                    force_visible,
+                    focus_allows
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn visible_when_overlay_hidden_and_allowed() {
+        assert!(!should_button_be_visible_for(false, false, false));
+        assert!(should_button_be_visible_for(false, true, false));
+        assert!(should_button_be_visible_for(false, false, true));
+        assert!(should_button_be_visible_for(false, true, true));
+    }
+}

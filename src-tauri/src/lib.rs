@@ -331,7 +331,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                     let app = tray.app_handle();
                     if floating_button::is_floating_button_created(app)
                         && !floating_button::is_floating_button_visible(app)
-                        && !overlay::is_session_showing()
+                        && !overlay::is_overlay_visible()
                     {
                         floating_button::force_show_floating_button(app);
                     } else {
