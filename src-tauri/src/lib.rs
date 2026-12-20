@@ -309,8 +309,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         .tooltip(tray::tray_tooltip())
         .icon_as_template(true);
 
-    // Windows notification-area convention: left click opens the app, right click
-    // shows the menu. Elsewhere (macOS menu bar, Linux) the menu stays on left click.
+    // On Windows, left click immediately starts/toggles recording (like the
+    // floating microphone button); right click shows the menu. Elsewhere
+    // (macOS menu bar, Linux) the menu stays on left click.
     #[cfg(target_os = "windows")]
     {
         tray_builder = tray_builder
@@ -329,16 +330,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                     }
                 );
                 if opens_window {
-                    let app = tray.app_handle();
-                    if floating_button::is_floating_button_created(app)
-                        && !floating_button::is_floating_button_visible(app)
-                        && !overlay::is_overlay_visible()
-                    {
-                        floating_button::force_show_floating_button(app);
-                    } else {
-                        let _ = app.emit_to("main", "show-history", ());
-                        show_main_window(app);
-                    }
+                    commands::start_recording_from_floating_button(tray.app_handle().clone());
                 }
             });
     }

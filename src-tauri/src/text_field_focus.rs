@@ -137,6 +137,10 @@ mod imp {
         FocusDecision::Allow
     }
 
+    pub(crate) fn is_always_allow_app(app_name: &str) -> bool {
+        app_name.eq_ignore_ascii_case("msedge")
+    }
+
     fn is_shell_class(hwnd: HWND) -> bool {
         let mut buf = [0u16; 128];
         let len = unsafe { GetClassNameW(hwnd, &mut buf) };
@@ -193,6 +197,14 @@ mod imp {
             None => return FocusDecision::KeepCurrent,
             Some(true) => return FocusDecision::Allow,
             Some(false) => {}
+        }
+
+        if let Some((app_name, _)) =
+            crate::utils::target_window_app_info(crate::utils::TargetWindow(hwnd.0 as isize))
+        {
+            if is_always_allow_app(&app_name) {
+                return FocusDecision::Allow;
+            }
         }
 
         let is_shell = is_shell_class(hwnd);
@@ -335,6 +347,13 @@ mod imp {
                 classify_control_type(UIA_PaneControlTypeId, false, false, true),
                 FocusDecision::Hide
             );
+        }
+
+        #[test]
+        fn msedge_always_allows_button() {
+            assert!(is_always_allow_app("msedge"));
+            assert!(is_always_allow_app("MSEdge"));
+            assert!(!is_always_allow_app("notepad"));
         }
     }
 }
