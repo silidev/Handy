@@ -1181,7 +1181,7 @@ pub fn show_overlay_context_menu(app_handle: &AppHandle, delete_label: String) {
             return;
         };
         let label = if delete_label.trim().is_empty() {
-            "Delete Recording".to_string()
+            "Discard & restart recording".to_string()
         } else {
             delete_label
         };

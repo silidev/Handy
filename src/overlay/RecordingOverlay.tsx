@@ -93,9 +93,11 @@ const RecordingOverlay: React.FC = () => {
   const [noticeWidth, setNoticeWidth] = useState<number>();
   const [pendingPartials, setPendingPartials] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [discardFeedback, setDiscardFeedback] = useState(false);
   const [targetApp, setTargetApp] = useState<OverlayTargetApp | null>(null);
   const noticeProbeRef = useRef<HTMLSpanElement>(null);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const discardTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const userDraggedRef = useRef(false);
   const dragSaveTimerRef = useRef<ReturnType<typeof setTimeout>>();
   // Live-text scroll-back: the text region "sticks" to the newest line while the
@@ -136,6 +138,8 @@ const RecordingOverlay: React.FC = () => {
         // recording-ready while the awaits below are in flight; resetting after
         // them would overwrite that event and leave the overlay stuck arming.
         if (overlayState === "recording" || overlayState === "streaming") {
+          clearTimeout(discardTimerRef.current);
+          setDiscardFeedback(false);
           setCaptureReady(false);
           setPendingPartials(0);
           setIsPaused(false);
@@ -173,6 +177,8 @@ const RecordingOverlay: React.FC = () => {
       });
 
       const unlistenHide = await listen("hide-overlay", () => {
+        clearTimeout(discardTimerRef.current);
+        setDiscardFeedback(false);
         setIsVisible(false);
         setCaptureReady(false);
         setPendingPartials(0);
@@ -195,6 +201,19 @@ const RecordingOverlay: React.FC = () => {
 
       const unlistenPaused = await listen<boolean>("recording-paused", (event) => {
         setIsPaused(Boolean(event.payload));
+      });
+
+      const unlistenDiscarded = await listen("recording-discarded", () => {
+        setElapsed(0);
+        setIsPaused(false);
+        setLevelDb(DB_MIN);
+        setPeakDb(DB_MIN);
+        setStreamText({ committed: "", tentative: "" });
+        setDiscardFeedback(true);
+        clearTimeout(discardTimerRef.current);
+        discardTimerRef.current = setTimeout(() => {
+          setDiscardFeedback(false);
+        }, 1800);
       });
 
       const unlistenLevel = await listen<number | number[]>(
@@ -260,6 +279,7 @@ const RecordingOverlay: React.FC = () => {
         unlistenHide();
         unlistenReady();
         unlistenPaused();
+        unlistenDiscarded();
         unlistenLevel();
         unlistenStream();
         unlistenPhase();
@@ -267,6 +287,7 @@ const RecordingOverlay: React.FC = () => {
         unlistenModel();
         clearTimeout(modelLoadTimerRef.current);
         clearTimeout(fadeTimerRef.current);
+        clearTimeout(discardTimerRef.current);
         clearTimeout(dragSaveTimerRef.current);
       };
     };
@@ -540,7 +561,11 @@ const RecordingOverlay: React.FC = () => {
       </div>
       <div className="sbase-center">
         {targetAppBadge}
-        {isPaused ? (
+        {discardFeedback ? (
+          <span className="sdiscarded-label">
+            {t("overlay.recordingDiscarded")}
+          </span>
+        ) : isPaused ? (
           <span className="spaused-label">{t("overlay.paused")}</span>
         ) : (
           meter
@@ -649,7 +674,7 @@ const RecordingOverlay: React.FC = () => {
           key={session}
           className={`scard ${open ? "open" : ""} ${collapsed ? "working" : ""} ${
             isVisible ? "" : "leaving"
-          } ${noticeClass}`}
+          } ${discardFeedback ? "discarded" : ""} ${noticeClass}`}
           style={liveNotice && !open ? { width: noticeWidth } : undefined}
         >
           <div className="stext">
@@ -718,7 +743,9 @@ const RecordingOverlay: React.FC = () => {
     >
       {noticeProbe}
       <div
-        className={`scard compact ${working && isVisible ? "cworking" : ""} ${noticeClass}`}
+        className={`scard compact ${working && isVisible ? "cworking" : ""} ${
+          discardFeedback ? "discarded" : ""
+        } ${noticeClass}`}
         style={shownNotice ? { width: noticeWidth } : undefined}
       >
         {shownNotice

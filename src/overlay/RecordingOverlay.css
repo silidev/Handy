@@ -408,6 +408,17 @@
   color: #f59e0b;
   white-space: nowrap;
 }
+.sdiscarded-label {
+  justify-self: center;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #f59e0b;
+  white-space: nowrap;
+}
+.scard.discarded {
+  border-color: #f59e0b;
+}
 @keyframes sdot-pulse {
   0% {
     box-shadow: 0 0 0 0 var(--s-accent-soft);

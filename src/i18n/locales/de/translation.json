@@ -1113,7 +1113,8 @@
     "pasteTargetWithTitle": "Wird eingefügt in: {{app}} ({{title}})",
     "openHistory": "Verlauf öffnen",
     "pasteLast": "Letzte Transkription einfügen",
-    "deleteRecording": "Nicht weiter transkribieren"
+    "deleteRecording": "Aufnahme verwerfen & neu starten",
+    "recordingDiscarded": "Verworfen — neue Aufnahme"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} blockiert möglicherweise 1 Tastenkürzel",

@@ -1555,6 +1555,52 @@ impl AudioRecordingManager {
         Some((binding_id, Self::pad_short_samples(samples)))
     }
 
+    /// Discards all samples accumulated during the active recording (including
+    /// paused audio) without stopping the microphone stream or closing the
+    /// overlay, unpauses if paused, and notifies the overlay so recording
+    /// immediately continues from a clean slate.
+    ///
+    /// Returns `false` if no recording is currently active.
+    pub fn discard_active_recording(&self) -> bool {
+        {
+            let state = self.state.lock().unwrap();
+            if !matches!(*state, RecordingState::Recording { .. }) {
+                return false;
+            }
+        }
+
+        let discarded_samples = self
+            .active_samples
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(SampleBuffer::drain)
+            .unwrap_or_default()
+            .len();
+        let discarded_paused = self
+            .active_paused_samples
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(SampleBuffer::drain)
+            .unwrap_or_default()
+            .len();
+
+        self.had_partial_send.store(false, Ordering::Release);
+        if self.paused.swap(false, Ordering::AcqRel) {
+            let _ = self.app_handle.emit("recording-paused", false);
+        }
+
+        info!(
+            "Discarded active recording ({} samples, {} paused samples); continuing capture",
+            discarded_samples, discarded_paused
+        );
+        let _ = self
+            .app_handle
+            .emit_to("recording_overlay", "recording-discarded", ());
+        true
+    }
+
     pub fn stop_recording(&self, binding_id: &str, cancel_generation: u64) -> Option<Vec<f32>> {
         self.invalidate_recording_readiness();
         let mut state = self.state.lock().unwrap();

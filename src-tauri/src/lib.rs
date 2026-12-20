@@ -1359,7 +1359,12 @@ pub fn run(cli_args: CliArgs) {
         })
         .on_menu_event(|app, event| {
             if event.id().as_ref() == overlay::OVERLAY_DELETE_RECORDING_MENU_ID {
-                crate::utils::cancel_current_operation(app);
+                let discarded = app
+                    .try_state::<Arc<AudioRecordingManager>>()
+                    .is_some_and(|rm| rm.discard_active_recording());
+                if !discarded {
+                    crate::utils::cancel_current_operation(app);
+                }
             }
         })
         .invoke_handler(invoke_handler)
