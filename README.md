@@ -7,6 +7,8 @@
 >
 > **Tested environment:** Tested on Windows 10 (x64).
 
+![HandyASR recording overlay with target app indicator, live dB level bar, and controls](docs/screenshot-overlay.png)
+
 ## In Testing
 
 - **Recording Overlay:** Show target paste app on the left side (captured at recording start) and persist dragged overlay position across recordings and sessions.
