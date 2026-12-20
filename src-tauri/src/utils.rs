@@ -395,7 +395,7 @@ pub fn apply_handy_gdk_backend() {
 /// receiving pastes in the recording overlay.
 #[cfg(target_os = "windows")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TargetWindow(isize);
+pub struct TargetWindow(pub isize);
 
 #[cfg(not(target_os = "windows"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
