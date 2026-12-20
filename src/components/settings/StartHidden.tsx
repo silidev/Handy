@@ -25,7 +25,7 @@ export const StartHidden: React.FC<StartHiddenProps> = React.memo(
     // hidden into. Shown off; the saved value is kept for when the tray returns.
     const trayEnabled = (getSetting("show_tray_icon") ?? true) && !noTrayFlag;
     const unavailable = osType !== "macos" && !trayEnabled;
-    const startHidden = !unavailable && (getSetting("start_hidden") ?? false);
+    const startHidden = !unavailable && (getSetting("start_hidden") ?? true);
 
     return (
       <ToggleSwitch
