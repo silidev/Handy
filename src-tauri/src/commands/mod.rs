@@ -85,6 +85,12 @@ pub fn save_overlay_position(app: AppHandle, x: i32, y: i32) {
 
 #[tauri::command]
 #[specta::specta]
+pub fn show_overlay_context_menu(app: AppHandle, delete_label: String) {
+    crate::overlay::show_overlay_context_menu(&app, delete_label);
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn open_history_window(app: AppHandle) -> Result<(), String> {
     use tauri::Emitter;
     crate::show_main_window(&app);

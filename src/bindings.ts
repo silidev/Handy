@@ -659,6 +659,9 @@ async saveFloatingButtonPosition(x: number, y: number) : Promise<void> {
 async saveOverlayPosition(x: number, y: number) : Promise<void> {
     await TAURI_INVOKE("save_overlay_position", { x, y });
 },
+async showOverlayContextMenu(deleteLabel: string) : Promise<void> {
+    await TAURI_INVOKE("show_overlay_context_menu", { deleteLabel });
+},
 async openHistoryWindow() : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("open_history_window") };

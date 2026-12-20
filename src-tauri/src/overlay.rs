@@ -1109,6 +1109,35 @@ pub fn emit_levels(app_handle: &AppHandle, levels: &[f32]) {
     let _ = app_handle.emit_to("recording_overlay", "mic-level", levels);
 }
 
+pub const OVERLAY_DELETE_RECORDING_MENU_ID: &str = "overlay_delete_recording";
+
+pub fn show_overlay_context_menu(app_handle: &AppHandle, delete_label: String) {
+    let handle = app_handle.clone();
+    let _ = app_handle.run_on_main_thread(move || {
+        use tauri::menu::{MenuBuilder, MenuItemBuilder};
+
+        let Some(overlay_window) = handle.get_webview_window("recording_overlay") else {
+            return;
+        };
+        let label = if delete_label.trim().is_empty() {
+            "Delete Recording".to_string()
+        } else {
+            delete_label
+        };
+        let Ok(delete_item) =
+            MenuItemBuilder::with_id(OVERLAY_DELETE_RECORDING_MENU_ID, label).build(&handle)
+        else {
+            return;
+        };
+        let Ok(menu) = MenuBuilder::new(&handle).item(&delete_item).build() else {
+            return;
+        };
+        if let Err(e) = overlay_window.popup_menu(&menu) {
+            log::warn!("Failed to show overlay context menu: {e}");
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

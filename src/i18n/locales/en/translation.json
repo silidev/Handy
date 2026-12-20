@@ -1112,7 +1112,8 @@
     "pasteTarget": "Will paste into: {{app}}",
     "pasteTargetWithTitle": "Will paste into: {{app}} ({{title}})",
     "openHistory": "Open history",
-    "pasteLast": "Paste last transcription"
+    "pasteLast": "Paste last transcription",
+    "deleteRecording": "Delete Recording"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} may be blocking 1 shortcut",

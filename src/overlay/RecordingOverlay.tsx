@@ -477,6 +477,23 @@ const RecordingOverlay: React.FC = () => {
     </button>
   );
 
+  const stopBtn = (
+    <button
+      className="sx sx-stop"
+      aria-label={t("overlay.stop")}
+      title={t("overlay.stop")}
+      disabled={!captureReady}
+      onClick={(e) => {
+        e.stopPropagation();
+        commands.finishRecording();
+      }}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" />
+      </svg>
+    </button>
+  );
+
   const cancelBtn = (
     <button
       className="sx sx-cancel"
@@ -514,7 +531,7 @@ const RecordingOverlay: React.FC = () => {
     </span>
   );
 
-  // history + paste (left) | target app over meter/paused (center) | timer + pause + send + cancel (right)
+  // history + paste (left) | target app over meter/paused (center) | timer + pause + send + stop (right)
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase sbase-listen">
       <div className="sbase-l">
@@ -533,7 +550,7 @@ const RecordingOverlay: React.FC = () => {
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && pauseBtn}
         {showCancel && sendBtn}
-        {showCancel && cancelBtn}
+        {showCancel && stopBtn}
       </div>
     </div>
   );
@@ -588,9 +605,7 @@ const RecordingOverlay: React.FC = () => {
       commands.dismissOverlayNotice();
       return;
     }
-    if (isListening) {
-      commands.finishRecording();
-    }
+    commands.showOverlayContextMenu(t("overlay.deleteRecording")).catch(() => {});
   };
 
   // ---- Live overlay: a pill that sculpts open into a panel ----
