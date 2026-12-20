@@ -306,12 +306,73 @@ fn init_gtk_layer_shell(overlay_window: &tauri::webview::WebviewWindow) -> bool 
     false
 }
 
+/// Computes the Windows extended style for the recording overlay so it stays
+/// topmost, never activates, and never appears in the taskbar.
+#[cfg(target_os = "windows")]
+fn overlay_tool_window_ex_style(ex_style: isize) -> isize {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    };
+
+    (ex_style & !(WS_EX_APPWINDOW.0 as isize))
+        | (WS_EX_TOOLWINDOW.0 as isize)
+        | (WS_EX_NOACTIVATE.0 as isize)
+        | (WS_EX_TOPMOST.0 as isize)
+}
+
+/// Ensures the overlay HWND carries `WS_EX_TOOLWINDOW` (and not
+/// `WS_EX_APPWINDOW`) so Windows never shows a "Recording" button in the
+/// taskbar even after Explorer refreshes or `SWP_SHOWWINDOW`.
+#[cfg(target_os = "windows")]
+unsafe fn ensure_windows_overlay_tool_window(hwnd: windows::Win32::Foundation::HWND) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE,
+    };
+
+    let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    let new_style = overlay_tool_window_ex_style(ex_style);
+    if new_style != ex_style {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style);
+        true
+    } else {
+        false
+    }
+}
+
+/// Applies the Windows tool-window extended style to the recording overlay on
+/// the UI thread right after window creation.
+#[cfg(target_os = "windows")]
+fn configure_windows_overlay_style(overlay_window: &tauri::webview::WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    };
+
+    let overlay_clone = overlay_window.clone();
+    let _ = overlay_window.run_on_main_thread(move || {
+        if let Ok(hwnd) = overlay_clone.hwnd() {
+            unsafe {
+                let _ = ensure_windows_overlay_tool_window(hwnd);
+                let _ = SetWindowPos(
+                    hwnd,
+                    Some(HWND_TOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            }
+        }
+    });
+}
+
 /// Forces a window to be topmost using Win32 API (Windows only)
 /// This is more reliable than Tauri's set_always_on_top which can be overridden
 #[cfg(target_os = "windows")]
 fn force_overlay_topmost(overlay_window: &tauri::webview::WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+        SetWindowPos, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        SWP_SHOWWINDOW,
     };
 
     // Clone because run_on_main_thread takes 'static
@@ -321,16 +382,13 @@ fn force_overlay_topmost(overlay_window: &tauri::webview::WebviewWindow) {
     let _ = overlay_clone.clone().run_on_main_thread(move || {
         if let Ok(hwnd) = overlay_clone.hwnd() {
             unsafe {
+                let style_changed = ensure_windows_overlay_tool_window(hwnd);
+                let mut flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW;
+                if style_changed {
+                    flags |= SWP_FRAMECHANGED;
+                }
                 // Force Z-order: make this window topmost without changing size/pos or stealing focus
-                let _ = SetWindowPos(
-                    hwnd,
-                    Some(HWND_TOPMOST),
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
-                );
+                let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
             }
         }
     });
@@ -663,6 +721,9 @@ pub fn create_recording_overlay(app_handle: &AppHandle) {
                     }
                 }
             }
+
+            #[cfg(target_os = "windows")]
+            configure_windows_overlay_style(&window);
 
             debug!("Recording overlay window created successfully (hidden)");
         }
@@ -1271,5 +1332,19 @@ mod tests {
         );
         // Top offset rides the DPI scale alone, so the top edge doesn't move.
         assert_eq!(top_y, -195);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn windows_overlay_ex_style_forces_tool_window_and_clears_app_window() {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+        };
+
+        let result = overlay_tool_window_ex_style(WS_EX_APPWINDOW.0 as isize);
+        assert_eq!(result & (WS_EX_APPWINDOW.0 as isize), 0);
+        assert_ne!(result & (WS_EX_TOOLWINDOW.0 as isize), 0);
+        assert_ne!(result & (WS_EX_NOACTIVATE.0 as isize), 0);
+        assert_ne!(result & (WS_EX_TOPMOST.0 as isize), 0);
     }
 }
