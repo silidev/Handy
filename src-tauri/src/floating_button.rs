@@ -1,5 +1,5 @@
 use crate::settings;
-use log::{debug, warn};
+use log::{debug, info, warn};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindowBuilder};
@@ -97,19 +97,41 @@ fn show_topmost_no_activate(window: &tauri::webview::WebviewWindow) {
     });
 }
 
-fn is_position_on_any_monitor(app_handle: &AppHandle, x: i32, y: i32, size: i32) -> bool {
+fn is_rect_on_any_monitor(
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    monitors: &[(i32, i32, u32, u32)],
+) -> bool {
+    let margin = 16.min(width / 2).min(height / 2);
+    monitors.iter().any(|&(mx, my, mw, mh)| {
+        x + width - margin > mx
+            && x + margin < mx + mw as i32
+            && y + height - margin > my
+            && y + margin < my + mh as i32
+    })
+}
+
+fn is_position_on_any_monitor(
+    app_handle: &AppHandle,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+) -> bool {
     let Ok(monitors) = app_handle.available_monitors() else {
         return false;
     };
-    let margin = 16;
-    monitors.into_iter().any(|m| {
-        let pos = m.position();
-        let sz = m.size();
-        x + size - margin > pos.x
-            && x + margin < pos.x + sz.width as i32
-            && y + size - margin > pos.y
-            && y + margin < pos.y + sz.height as i32
-    })
+    let bounds: Vec<(i32, i32, u32, u32)> = monitors
+        .into_iter()
+        .map(|m| {
+            let pos = m.position();
+            let sz = m.size();
+            (pos.x, pos.y, sz.width, sz.height)
+        })
+        .collect();
+    is_rect_on_any_monitor(x, y, width, height, &bounds)
 }
 
 fn default_position(app_handle: &AppHandle, win_logical_size: f64) -> Option<(i32, i32)> {
@@ -127,7 +149,7 @@ fn resolve_initial_position(app_handle: &AppHandle, win_logical_size: f64) -> Op
     let s = settings::get_settings(app_handle);
     if let (Some(x), Some(y)) = (s.floating_button_x, s.floating_button_y) {
         let approx_size = win_logical_size.round() as i32;
-        if is_position_on_any_monitor(app_handle, x, y, approx_size) {
+        if is_position_on_any_monitor(app_handle, x, y, approx_size, approx_size) {
             return Some((x, y));
         }
     }
@@ -215,8 +237,44 @@ pub fn is_force_visible() -> bool {
     FORCE_VISIBLE.load(Ordering::SeqCst)
 }
 
+/// Moves the floating trigger button back to the primary monitor default position
+/// if its current position is outside all connected monitors.
+pub fn ensure_floating_button_on_screen(app_handle: &AppHandle) {
+    let Some(window) = app_handle.get_webview_window(FLOATING_BUTTON_LABEL) else {
+        return;
+    };
+
+    let s = settings::get_settings(app_handle);
+    let win_logical_size = floating_window_size(s.floating_button_size);
+    let fallback_size = win_logical_size.round() as i32;
+
+    let current_on_screen = match window.outer_position() {
+        Ok(pos) => {
+            let (width, height) = window
+                .outer_size()
+                .map(|sz| (sz.width as i32, sz.height as i32))
+                .unwrap_or((fallback_size, fallback_size));
+            is_position_on_any_monitor(app_handle, pos.x, pos.y, width, height)
+        }
+        Err(_) => false,
+    };
+
+    if current_on_screen {
+        return;
+    }
+
+    if let Some((x, y)) = default_position(app_handle, win_logical_size) {
+        info!("Floating trigger button was off-screen; moving it to ({x}, {y})");
+        move_floating_button(app_handle, x, y);
+        save_floating_button_position(app_handle, x, y);
+    } else {
+        warn!("Floating trigger button was off-screen, but no primary monitor was found");
+    }
+}
+
 /// Forces the floating trigger button visible until the next completed dictation.
 pub fn force_show_floating_button(app_handle: &AppHandle) {
+    ensure_floating_button_on_screen(app_handle);
     FORCE_VISIBLE.store(true, Ordering::SeqCst);
     show_floating_button(app_handle);
 }
@@ -362,7 +420,7 @@ fn _unused(_: PhysicalSize<u32>) {}
 
 #[cfg(test)]
 mod tests {
-    use super::should_button_be_visible_for;
+    use super::{is_rect_on_any_monitor, should_button_be_visible_for};
 
     #[test]
     fn hidden_whenever_overlay_is_visible() {
@@ -383,5 +441,20 @@ mod tests {
         assert!(should_button_be_visible_for(false, true, false));
         assert!(should_button_be_visible_for(false, false, true));
         assert!(should_button_be_visible_for(false, true, true));
+    }
+
+    #[test]
+    fn rect_visibility_on_monitors() {
+        let primary = [(0, 0, 1920, 1080)];
+        assert!(is_rect_on_any_monitor(100, 100, 64, 64, &primary));
+        // Off-screen to the right (e.g., disconnected second monitor)
+        assert!(!is_rect_on_any_monitor(2000, 200, 64, 64, &primary));
+        // Overlapping by less than 16px margin
+        assert!(!is_rect_on_any_monitor(1904, 200, 64, 64, &primary));
+        // Negative coordinates on a left-side secondary monitor
+        let dual = [(-1920, 0, 1920, 1080), (0, 0, 1920, 1080)];
+        assert!(is_rect_on_any_monitor(-500, 300, 64, 64, &dual));
+        // No monitors reported
+        assert!(!is_rect_on_any_monitor(100, 100, 64, 64, &[]));
     }
 }
