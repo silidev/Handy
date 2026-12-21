@@ -69,6 +69,9 @@ fn ensure_volume_popup(app_handle: &AppHandle) -> Result<tauri::WebviewWindow, S
 pub fn show_volume_popup(app_handle: &AppHandle) {
     match ensure_volume_popup(app_handle) {
         Ok(win) => {
+            if let Some((x, y)) = default_position(app_handle) {
+                let _ = win.set_position(tauri::Position::Physical(PhysicalPosition::new(x, y)));
+            }
             let _ = win.show();
             let _ = win.set_focus();
         }
