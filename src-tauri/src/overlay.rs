@@ -134,6 +134,10 @@ fn current_target_app() -> Option<OverlayTargetApp> {
         .and_then(|guard| guard.clone())
 }
 
+pub fn current_target_app_info() -> Option<(String, String)> {
+    current_target_app().map(|t| (t.app_name, t.window_title))
+}
+
 fn is_overlay_position_on_any_monitor(
     app_handle: &AppHandle,
     x: i32,
@@ -1171,6 +1175,192 @@ pub fn emit_levels(app_handle: &AppHandle, levels: &[f32]) {
 }
 
 pub const OVERLAY_DELETE_RECORDING_MENU_ID: &str = "overlay_delete_recording";
+
+const OVERLAY_SUBMIT_MENU_PREFIX: &str = "overlay_submit_key:";
+static PENDING_SUBMIT_MENU_PATTERN: Mutex<Option<String>> = Mutex::new(None);
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OverlaySubmitConfigChanged {
+    default_key: settings::OverlaySubmitKey,
+    app_rules: Vec<settings::OverlaySubmitAppRule>,
+}
+
+pub fn emit_overlay_submit_config_changed(app_handle: &AppHandle) {
+    let s = settings::get_settings(app_handle);
+    let payload = OverlaySubmitConfigChanged {
+        default_key: s.overlay_submit_default_key,
+        app_rules: s.overlay_submit_app_rules,
+    };
+    let _ = app_handle.emit_to("recording_overlay", "overlay-submit-config-changed", payload.clone());
+    let _ = app_handle.emit_to("main", "overlay-submit-config-changed", payload);
+}
+
+fn suggest_submit_rule_pattern(app_name: Option<&str>, window_title: Option<&str>) -> Option<String> {
+    let app = app_name.map(str::trim).unwrap_or("");
+    let title = window_title
+        .map(|s| s.trim().trim_matches('\u{200b}').trim())
+        .unwrap_or("");
+    let is_browser = matches!(
+        app.to_lowercase().as_str(),
+        "msedge" | "chrome" | "firefox" | "brave" | "opera" | "vivaldi" | "arc"
+    );
+    if is_browser && !title.is_empty() {
+        let mut stripped = title;
+        for suffix in [
+            " - Microsoft Edge",
+            " - Google Chrome",
+            " — Mozilla Firefox",
+            " - Mozilla Firefox",
+            " - Brave",
+            " - Opera",
+            " - Vivaldi",
+            " - Arc",
+        ] {
+            if let Some(s) = stripped.strip_suffix(suffix) {
+                stripped = s.trim();
+                break;
+            }
+        }
+        let candidate = stripped
+            .rsplit(" - ")
+            .next()
+            .or_else(|| stripped.rsplit(" — ").next())
+            .unwrap_or(stripped)
+            .trim();
+        if !candidate.is_empty() {
+            return Some(candidate.chars().take(48).collect());
+        }
+    }
+    if !app.is_empty() {
+        return Some(app.to_string());
+    }
+    if !title.is_empty() {
+        return Some(title.chars().take(48).collect());
+    }
+    None
+}
+
+pub fn show_overlay_submit_menu(
+    app_handle: &AppHandle,
+    app_name: Option<String>,
+    window_title: Option<String>,
+) {
+    let handle = app_handle.clone();
+    let _ = app_handle.run_on_main_thread(move || {
+        use tauri::menu::{MenuBuilder, MenuItemBuilder};
+
+        let Some(overlay_window) = handle.get_webview_window("recording_overlay") else {
+            return;
+        };
+        let pattern = suggest_submit_rule_pattern(app_name.as_deref(), window_title.as_deref());
+        if let Ok(mut guard) = PENDING_SUBMIT_MENU_PATTERN.lock() {
+            *guard = pattern.clone();
+        }
+        let s = settings::get_settings(&handle);
+        let active_key = settings::resolve_overlay_submit_key(
+            &s,
+            app_name.as_deref(),
+            window_title.as_deref(),
+        );
+        let has_matching_rule = pattern.as_ref().is_some_and(|p| {
+            let needle = p.to_lowercase();
+            s.overlay_submit_app_rules
+                .iter()
+                .any(|r| r.pattern.trim().to_lowercase() == needle)
+        });
+
+        let header_label = match &pattern {
+            Some(p) => format!("Enter-Button für „{p}“:"),
+            None => "Enter-Button (Standard):".to_string(),
+        };
+        let Ok(header_item) = MenuItemBuilder::with_id("overlay_submit_header", header_label)
+            .enabled(false)
+            .build(&handle)
+        else {
+            return;
+        };
+
+        let options = [
+            (settings::OverlaySubmitKey::CtrlEnter, "ctrl_enter"),
+            (settings::OverlaySubmitKey::Enter, "enter"),
+            (settings::OverlaySubmitKey::ShiftEnter, "shift_enter"),
+            (settings::OverlaySubmitKey::AltEnter, "alt_enter"),
+        ];
+        let mut builder = MenuBuilder::new(&handle).item(&header_item).separator();
+        for (key, id_suffix) in options {
+            let prefix = if key == active_key { "✓ " } else { "   " };
+            let label = format!("{prefix}{}", key.label());
+            let Ok(item) = MenuItemBuilder::with_id(
+                format!("{OVERLAY_SUBMIT_MENU_PREFIX}{id_suffix}"),
+                label,
+            )
+            .build(&handle) else {
+                return;
+            };
+            builder = builder.item(&item);
+        }
+        if has_matching_rule {
+            let reset_label = format!("Standard ({})", s.overlay_submit_default_key.label());
+            let Ok(reset_item) = MenuItemBuilder::with_id(
+                format!("{OVERLAY_SUBMIT_MENU_PREFIX}reset"),
+                reset_label,
+            )
+            .build(&handle) else {
+                return;
+            };
+            builder = builder.separator().item(&reset_item);
+        }
+        let Ok(menu) = builder.build() else {
+            return;
+        };
+        if let Err(e) = overlay_window.popup_menu(&menu) {
+            log::warn!("Failed to show overlay submit menu: {e}");
+        }
+    });
+}
+
+pub fn handle_overlay_submit_menu_event(app_handle: &AppHandle, menu_id: &str) -> bool {
+    let Some(action) = menu_id.strip_prefix(OVERLAY_SUBMIT_MENU_PREFIX) else {
+        return false;
+    };
+    let pattern = PENDING_SUBMIT_MENU_PATTERN
+        .lock()
+        .ok()
+        .and_then(|mut g| g.take());
+    let key_opt = match action {
+        "ctrl_enter" => Some(settings::OverlaySubmitKey::CtrlEnter),
+        "enter" => Some(settings::OverlaySubmitKey::Enter),
+        "shift_enter" => Some(settings::OverlaySubmitKey::ShiftEnter),
+        "alt_enter" => Some(settings::OverlaySubmitKey::AltEnter),
+        "reset" => None,
+        _ => return false,
+    };
+
+    if let Some(pattern) = pattern.filter(|p| !p.trim().is_empty()) {
+        let needle = pattern.trim().to_lowercase();
+        let mut s = settings::get_settings(app_handle);
+        s.overlay_submit_app_rules
+            .retain(|r| r.pattern.trim().to_lowercase() != needle);
+        if let Some(key) = key_opt {
+            s.overlay_submit_app_rules.insert(
+                0,
+                settings::OverlaySubmitAppRule {
+                    pattern: pattern.trim().to_string(),
+                    key,
+                },
+            );
+        }
+        settings::write_settings(app_handle, s);
+        emit_overlay_submit_config_changed(app_handle);
+    } else if let Some(key) = key_opt {
+        let mut s = settings::get_settings(app_handle);
+        s.overlay_submit_default_key = key;
+        settings::write_settings(app_handle, s);
+        emit_overlay_submit_config_changed(app_handle);
+    }
+    true
+}
 
 pub fn show_overlay_context_menu(app_handle: &AppHandle, delete_label: String) {
     let handle = app_handle.clone();

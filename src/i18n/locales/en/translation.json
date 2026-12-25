@@ -674,6 +674,22 @@
           "ctrlEnter": "Ctrl+Enter"
         }
       },
+      "overlaySubmit": {
+        "title": "Overlay Submit Button",
+        "description": "Default key sent by the Enter button in the recording overlay after pasting.",
+        "appRules": "Per-app / window-title rules",
+        "appRulesDescription": "Override the overlay Enter button when the target app name or window title contains a pattern (e.g. WhatsApp, Slack, Discord).",
+        "patternPlaceholder": "App or title (e.g. WhatsApp)",
+        "addRule": "Add",
+        "removeRule": "Remove rule",
+        "emptyRules": "No per-app rules yet — using default for all apps.",
+        "options": {
+          "ctrlEnter": "Ctrl+Enter",
+          "enter": "Enter",
+          "shiftEnter": "Shift+Enter",
+          "altEnter": "Alt+Enter"
+        }
+      },
       "translateToEnglish": {
         "label": "Translate to English",
         "description": "Automatically translate speech from other languages to English during transcription."
@@ -1106,6 +1122,7 @@
     "sendPartial": "Transcribe (keep recording)",
     "stop": "Stop, transcribe & paste",
     "finishAndSubmit": "Finish, paste & press Enter",
+    "finishAndSubmitWithKey": "Finish, paste & send {{key}} (right-click: configure per app)",
     "pause": "Pause recording",
     "resume": "Resume recording",
     "paused": "Paused",

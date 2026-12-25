@@ -257,6 +257,42 @@ pub enum AutoSubmitKey {
     CmdEnter,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum OverlaySubmitKey {
+    #[default]
+    CtrlEnter,
+    Enter,
+    ShiftEnter,
+    AltEnter,
+}
+
+impl OverlaySubmitKey {
+    pub fn to_modifiers(self) -> u8 {
+        match self {
+            Self::Enter => 0,
+            Self::CtrlEnter => 1,
+            Self::ShiftEnter => 2,
+            Self::AltEnter => 4,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::CtrlEnter => "Ctrl+Enter",
+            Self::Enter => "Enter",
+            Self::ShiftEnter => "Shift+Enter",
+            Self::AltEnter => "Alt+Enter",
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Type)]
+pub struct OverlaySubmitAppRule {
+    pub pattern: String,
+    pub key: OverlaySubmitKey,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum RecordingRetentionPeriod {
@@ -616,6 +652,12 @@ pub struct AppSettings {
     /// Opacity (0.0..=1.0) of the compact recording overlay pill backdrop.
     #[serde(default = "default_overlay_opacity")]
     pub overlay_opacity: f32,
+    /// Default key combo sent by the recording overlay Enter/Submit button.
+    #[serde(default = "default_overlay_submit_default_key")]
+    pub overlay_submit_default_key: OverlaySubmitKey,
+    /// Per-app or window-title substring rules overriding `overlay_submit_default_key`.
+    #[serde(default)]
+    pub overlay_submit_app_rules: Vec<OverlaySubmitAppRule>,
     /// When true, pressing Space while recording triggers partial send (Shift+Space types Space).
     #[serde(default)]
     pub send_partial_on_space: bool,
@@ -724,6 +766,31 @@ fn default_overlay_style() -> OverlayStyle {
 
 fn default_overlay_opacity() -> f32 {
     0.5
+}
+
+fn default_overlay_submit_default_key() -> OverlaySubmitKey {
+    OverlaySubmitKey::CtrlEnter
+}
+
+/// Resolves which key combo the overlay Enter/Submit button should send for the
+/// given target app name / window title. First matching rule wins.
+pub fn resolve_overlay_submit_key(
+    settings: &AppSettings,
+    app_name: Option<&str>,
+    window_title: Option<&str>,
+) -> OverlaySubmitKey {
+    let app_lower = app_name.unwrap_or("").to_lowercase();
+    let title_lower = window_title.unwrap_or("").to_lowercase();
+    for rule in &settings.overlay_submit_app_rules {
+        let pattern = rule.pattern.trim().to_lowercase();
+        if pattern.is_empty() {
+            continue;
+        }
+        if title_lower.contains(&pattern) || app_lower.contains(&pattern) {
+            return rule.key;
+        }
+    }
+    settings.overlay_submit_default_key
 }
 
 fn default_floating_button_opacity() -> f32 {
@@ -1224,6 +1291,8 @@ pub fn get_default_settings() -> AppSettings {
         language_detection_window_secs: default_language_detection_window_secs(),
         overlay_style: default_overlay_style(),
         overlay_opacity: default_overlay_opacity(),
+        overlay_submit_default_key: default_overlay_submit_default_key(),
+        overlay_submit_app_rules: Vec::new(),
         send_partial_on_space: true,
         overlay_x: None,
         overlay_y: None,
@@ -2006,8 +2075,46 @@ mod tests {
         assert!(!settings.auto_submit);
         assert_eq!(settings.auto_submit_key, AutoSubmitKey::Enter);
         assert_eq!(
+            settings.overlay_submit_default_key,
+            OverlaySubmitKey::CtrlEnter
+        );
+        assert!(settings.overlay_submit_app_rules.is_empty());
+        assert_eq!(
             settings.settings_schema_version,
             CURRENT_SETTINGS_SCHEMA_VERSION
+        );
+    }
+
+    #[test]
+    fn overlay_submit_key_resolution_matches_app_or_title() {
+        let mut settings = get_default_settings();
+        settings.overlay_submit_default_key = OverlaySubmitKey::CtrlEnter;
+        settings.overlay_submit_app_rules = vec![
+            OverlaySubmitAppRule {
+                pattern: "WhatsApp".to_string(),
+                key: OverlaySubmitKey::Enter,
+            },
+            OverlaySubmitAppRule {
+                pattern: "slack".to_string(),
+                key: OverlaySubmitKey::ShiftEnter,
+            },
+        ];
+
+        assert_eq!(
+            resolve_overlay_submit_key(&settings, Some("msedge"), Some("WhatsApp - Microsoft Edge")),
+            OverlaySubmitKey::Enter
+        );
+        assert_eq!(
+            resolve_overlay_submit_key(&settings, Some("Slack"), Some("general")),
+            OverlaySubmitKey::ShiftEnter
+        );
+        assert_eq!(
+            resolve_overlay_submit_key(&settings, Some("msedge"), Some("Gmail - Inbox")),
+            OverlaySubmitKey::CtrlEnter
+        );
+        assert_eq!(
+            resolve_overlay_submit_key(&settings, None, None),
+            OverlaySubmitKey::CtrlEnter
         );
     }
 

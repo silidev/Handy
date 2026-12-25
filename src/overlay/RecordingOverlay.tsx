@@ -6,6 +6,8 @@ import "./RecordingOverlay.css";
 import { commands, events } from "@/bindings";
 import type {
   Notice,
+  OverlaySubmitAppRule,
+  OverlaySubmitKey,
   StreamPhase,
   StreamPhaseEvent,
   StreamTextEvent,
@@ -38,6 +40,37 @@ const METER_MAX = 0;
 
 const dbToMeterPercent = (db: number): number =>
   Math.max(0, Math.min(100, ((db - DB_MIN) / (METER_MAX - DB_MIN)) * 100));
+
+const formatSubmitKey = (key: OverlaySubmitKey): string => {
+  switch (key) {
+    case "enter":
+      return "Enter";
+    case "shift_enter":
+      return "Shift+Enter";
+    case "alt_enter":
+      return "Alt+Enter";
+    case "ctrl_enter":
+    default:
+      return "Ctrl+Enter";
+  }
+};
+
+const resolveOverlaySubmitKey = (
+  defaultKey: OverlaySubmitKey,
+  rules: OverlaySubmitAppRule[],
+  target: OverlayTargetApp | null,
+): OverlaySubmitKey => {
+  const appLower = (target?.appName ?? "").toLowerCase();
+  const titleLower = (target?.windowTitle ?? "").toLowerCase();
+  for (const rule of rules) {
+    const pattern = rule.pattern.trim().toLowerCase();
+    if (!pattern) continue;
+    if (titleLower.includes(pattern) || appLower.includes(pattern)) {
+      return rule.key;
+    }
+  }
+  return defaultKey;
+};
 
 // Only call out a model load in the Live preview once it has run this long.
 // Warm loads finish in well under this (~0.2s on Apple Silicon, ~1.5s on a
@@ -95,6 +128,11 @@ const RecordingOverlay: React.FC = () => {
   const [isPaused, setIsPaused] = useState(false);
   const [discardFeedback, setDiscardFeedback] = useState(false);
   const [targetApp, setTargetApp] = useState<OverlayTargetApp | null>(null);
+  const [submitDefaultKey, setSubmitDefaultKey] =
+    useState<OverlaySubmitKey>("ctrl_enter");
+  const [submitAppRules, setSubmitAppRules] = useState<OverlaySubmitAppRule[]>(
+    [],
+  );
   const noticeProbeRef = useRef<HTMLSpanElement>(null);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const discardTimerRef = useRef<ReturnType<typeof setTimeout>>();
@@ -120,6 +158,18 @@ const RecordingOverlay: React.FC = () => {
           setTargetApp(event.payload ?? null);
         },
       );
+
+      const unlistenSubmitConfig = await listen<{
+        defaultKey?: OverlaySubmitKey;
+        appRules?: OverlaySubmitAppRule[];
+      }>("overlay-submit-config-changed", (event) => {
+        if (event.payload?.defaultKey) {
+          setSubmitDefaultKey(event.payload.defaultKey);
+        }
+        if (Array.isArray(event.payload?.appRules)) {
+          setSubmitAppRules(event.payload.appRules);
+        }
+      });
 
       const unlistenMoved = await getCurrentWindow().onMoved(({ payload }) => {
         if (!userDraggedRef.current) return;
@@ -160,6 +210,12 @@ const RecordingOverlay: React.FC = () => {
             const rawOpacity = settings.data.overlay_opacity;
             if (typeof rawOpacity === "number" && Number.isFinite(rawOpacity)) {
               setPillOpacity(Math.min(1, Math.max(0, rawOpacity)));
+            }
+            if (settings.data.overlay_submit_default_key) {
+              setSubmitDefaultKey(settings.data.overlay_submit_default_key);
+            }
+            if (Array.isArray(settings.data.overlay_submit_app_rules)) {
+              setSubmitAppRules(settings.data.overlay_submit_app_rules);
             }
           }
         } catch {
@@ -274,6 +330,7 @@ const RecordingOverlay: React.FC = () => {
       return () => {
         unlistenNotice();
         unlistenTargetApp();
+        unlistenSubmitConfig();
         unlistenMoved();
         unlistenShow();
         unlistenHide();
@@ -446,6 +503,49 @@ const RecordingOverlay: React.FC = () => {
     </button>
   );
 
+  const activeSubmitKey = resolveOverlaySubmitKey(
+    submitDefaultKey,
+    submitAppRules,
+    targetApp,
+  );
+  const submitTitle = t("overlay.finishAndSubmitWithKey", {
+    key: formatSubmitKey(activeSubmitKey),
+  });
+
+  const submitBtn = (
+    <button
+      className="sx sx-submit"
+      aria-label={submitTitle}
+      title={submitTitle}
+      disabled={!captureReady}
+      onClick={(e) => {
+        e.stopPropagation();
+        commands.finishAndSubmitRecording();
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        commands
+          .showOverlaySubmitMenu(
+            targetApp?.appName ?? null,
+            targetApp?.windowTitle ?? null,
+          )
+          .catch(() => {});
+      }}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M12.5 3.5v4.8a1.2 1.2 0 0 1-1.2 1.2H3.8M6.4 6.8L3.6 9.5l2.8 2.7"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </svg>
+    </button>
+  );
+
   const pauseBtn = (
     <button
       className={`sx sx-pause ${isPaused ? "paused" : ""}`}
@@ -573,6 +673,7 @@ const RecordingOverlay: React.FC = () => {
       </div>
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
+        {showCancel && submitBtn}
         {showCancel && pauseBtn}
         {showCancel && sendBtn}
         {showCancel && stopBtn}

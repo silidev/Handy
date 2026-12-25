@@ -674,6 +674,22 @@
           "ctrlEnter": "Ctrl+Enter"
         }
       },
+      "overlaySubmit": {
+        "title": "Overlay-Absenden-Button",
+        "description": "Standard-Taste, die der Enter-Button im Aufnahme-Overlay nach dem Einfügen sendet.",
+        "appRules": "Regeln pro App / Fenstertitel",
+        "appRulesDescription": "Überschreibt den Overlay-Enter-Button, wenn App-Name oder Fenstertitel den Text enthält (z. B. WhatsApp, Slack, Discord).",
+        "patternPlaceholder": "App oder Titel (z. B. WhatsApp)",
+        "addRule": "Hinzufügen",
+        "removeRule": "Regel entfernen",
+        "emptyRules": "Noch keine App-Regeln — überall Standard aktiv.",
+        "options": {
+          "ctrlEnter": "Ctrl+Enter",
+          "enter": "Enter",
+          "shiftEnter": "Shift+Enter",
+          "altEnter": "Alt+Enter"
+        }
+      },
       "translateToEnglish": {
         "label": "Ins Englische übersetzen",
         "description": "Sprache aus anderen Sprachen automatisch während der Transkription ins Englische übersetzen."
@@ -1106,6 +1122,7 @@
     "sendPartial": "Transkribieren (Aufnahme läuft weiter)",
     "stop": "Stoppen, transkribieren & einfügen",
     "finishAndSubmit": "Beenden, einfügen & Enter senden",
+    "finishAndSubmitWithKey": "Beenden, einfügen & {{key}} senden (Rechtsklick: pro App anpassen)",
     "pause": "Aufnahme pausieren",
     "resume": "Aufnahme fortsetzen",
     "paused": "Pausiert",

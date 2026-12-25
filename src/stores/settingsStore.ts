@@ -191,6 +191,14 @@ const settingUpdaters: {
   overlay_style: (value) => commands.changeOverlayStyleSetting(value as string),
   overlay_opacity: (value) =>
     commands.changeOverlayOpacitySetting(value as number),
+  overlay_submit_default_key: (value) =>
+    commands.changeOverlaySubmitDefaultKeySetting(
+      value as import("@/bindings").OverlaySubmitKey,
+    ),
+  overlay_submit_app_rules: (value) =>
+    commands.changeOverlaySubmitAppRulesSetting(
+      value as import("@/bindings").OverlaySubmitAppRule[],
+    ),
   floating_button_opacity: (value) =>
     commands.changeFloatingButtonOpacitySetting(value as number),
   floating_button_size: (value) =>

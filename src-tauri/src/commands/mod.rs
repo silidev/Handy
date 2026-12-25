@@ -47,6 +47,16 @@ pub fn finish_recording(app: AppHandle) {
 #[tauri::command]
 #[specta::specta]
 pub fn finish_and_submit_recording(app: AppHandle) {
+    let target = crate::overlay::current_target_app_info().or_else(|| {
+        crate::utils::capture_foreground_window().and_then(crate::utils::target_window_app_info)
+    });
+    let settings = crate::settings::get_settings(&app);
+    let key = crate::settings::resolve_overlay_submit_key(
+        &settings,
+        target.as_ref().map(|(app_name, _)| app_name.as_str()),
+        target.as_ref().map(|(_, title)| title.as_str()),
+    );
+    crate::actions::set_pending_submit_modifiers(key.to_modifiers());
     if let Some(c) = app.try_state::<crate::TranscriptionCoordinator>() {
         c.finish_recording("finish_and_submit");
     }
@@ -87,6 +97,79 @@ pub fn save_overlay_position(app: AppHandle, x: i32, y: i32) {
 #[specta::specta]
 pub fn show_overlay_context_menu(app: AppHandle, delete_label: String) {
     crate::overlay::show_overlay_context_menu(&app, delete_label);
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn show_overlay_submit_menu(
+    app: AppHandle,
+    app_name: Option<String>,
+    window_title: Option<String>,
+) {
+    crate::overlay::show_overlay_submit_menu(&app, app_name, window_title);
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_overlay_submit_default_key_setting(
+    app: AppHandle,
+    key: crate::settings::OverlaySubmitKey,
+) -> Result<(), String> {
+    let mut s = crate::settings::get_settings(&app);
+    s.overlay_submit_default_key = key;
+    crate::settings::write_settings(&app, s);
+    crate::overlay::emit_overlay_submit_config_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_overlay_submit_app_rules_setting(
+    app: AppHandle,
+    rules: Vec<crate::settings::OverlaySubmitAppRule>,
+) -> Result<(), String> {
+    let mut s = crate::settings::get_settings(&app);
+    s.overlay_submit_app_rules = rules
+        .into_iter()
+        .filter(|r| !r.pattern.trim().is_empty())
+        .map(|mut r| {
+            r.pattern = r.pattern.trim().to_string();
+            r
+        })
+        .collect();
+    crate::settings::write_settings(&app, s);
+    crate::overlay::emit_overlay_submit_config_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn upsert_overlay_submit_app_rule(
+    app: AppHandle,
+    pattern: String,
+    key: Option<crate::settings::OverlaySubmitKey>,
+) -> Result<Vec<crate::settings::OverlaySubmitAppRule>, String> {
+    let trimmed = pattern.trim().to_string();
+    if trimmed.is_empty() {
+        return Err("Pattern must not be empty".to_string());
+    }
+    let needle = trimmed.to_lowercase();
+    let mut s = crate::settings::get_settings(&app);
+    s.overlay_submit_app_rules
+        .retain(|r| r.pattern.trim().to_lowercase() != needle);
+    if let Some(key) = key {
+        s.overlay_submit_app_rules.insert(
+            0,
+            crate::settings::OverlaySubmitAppRule {
+                pattern: trimmed,
+                key,
+            },
+        );
+    }
+    let updated = s.overlay_submit_app_rules.clone();
+    crate::settings::write_settings(&app, s);
+    crate::overlay::emit_overlay_submit_config_changed(&app);
+    Ok(updated)
 }
 
 #[tauri::command]

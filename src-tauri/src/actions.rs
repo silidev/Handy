@@ -990,14 +990,12 @@ impl ShortcutAction for TranscribeAction {
                                             final_text,
                                             ah_clone.clone(),
                                             crate::clipboard::PasteOptions {
-                                                auto_submit_override: (force_auto_submit
-                                                    && submit_modifiers == 0)
-                                                    .then_some(true),
+                                                auto_submit_override: force_auto_submit
+                                                    .then_some(false),
                                                 append_trailing_space_override: None,
                                             },
                                         );
                                         if force_auto_submit
-                                            && submit_modifiers != 0
                                             && matches!(paste_res, Ok(utils::PasteOutcome::Pasted))
                                         {
                                             // Match the auto_submit settle delay in clipboard.rs so
@@ -1228,6 +1226,10 @@ impl ShortcutAction for SendNormalSpaceAction {
 }
 
 static SUBMIT_MODIFIERS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub fn set_pending_submit_modifiers(modifiers: u8) {
+    SUBMIT_MODIFIERS.store(modifiers, std::sync::atomic::Ordering::Release);
+}
 
 fn submit_modifiers_for_binding(binding_id: &str) -> u8 {
     match binding_id {

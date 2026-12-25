@@ -133,6 +133,38 @@ async changeOverlayOpacitySetting(opacity: number) : Promise<Result<null, string
     else return { status: "error", error: e  as any };
 }
 },
+async showOverlaySubmitMenu(appName: string | null, windowTitle: string | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("show_overlay_submit_menu", { appName, windowTitle }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeOverlaySubmitDefaultKeySetting(key: OverlaySubmitKey) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_overlay_submit_default_key_setting", { key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeOverlaySubmitAppRulesSetting(rules: OverlaySubmitAppRule[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_overlay_submit_app_rules_setting", { rules }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async upsertOverlaySubmitAppRule(pattern: string, key: OverlaySubmitKey | null) : Promise<Result<OverlaySubmitAppRule[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("upsert_overlay_submit_app_rule", { pattern, key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeFloatingButtonOpacitySetting(opacity: number) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_floating_button_opacity_setting", { opacity }) };
@@ -1307,7 +1339,9 @@ language_detection_window_secs?: number;
  * not gated on this — that follows model capability. Migrated from the old
  * `overlay_position` (position `none` → style `None`).
  */
-overlay_style?: OverlayStyle; overlay_opacity?: number; send_partial_on_space?: boolean; overlay_x?: number | null; overlay_y?: number | null; floating_button_x?: number | null; floating_button_y?: number | null; floating_button_opacity?: number; floating_button_size?: number; remote_asr_profiles?: RemoteAsrProfile[]; remote_asr_api_keys?: Partial<{ [key in string]: string }> }
+overlay_style?: OverlayStyle; overlay_opacity?: number; overlay_submit_default_key?: OverlaySubmitKey; overlay_submit_app_rules?: OverlaySubmitAppRule[]; send_partial_on_space?: boolean; overlay_x?: number | null; overlay_y?: number | null; floating_button_x?: number | null; floating_button_y?: number | null; floating_button_opacity?: number; floating_button_size?: number; remote_asr_profiles?: RemoteAsrProfile[]; remote_asr_api_keys?: Partial<{ [key in string]: string }> }
+export type OverlaySubmitKey = "ctrl_enter" | "enter" | "shift_enter" | "alt_enter"
+export type OverlaySubmitAppRule = { pattern: string; key: OverlaySubmitKey }
 export type RemoteAsrApiFormat = "azure_speech" | "open_ai_whisper" | "gemini"
 export type RemoteAsrProfile = { id: string; label: string; api_format?: RemoteAsrApiFormat; base_url: string; model: string; api_version?: string | null; enabled?: boolean }
 export type AudioDevice = { index: string; name: string; is_default: boolean }

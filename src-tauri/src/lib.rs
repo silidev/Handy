@@ -879,6 +879,10 @@ pub fn run(cli_args: CliArgs) {
             commands::save_floating_button_position,
             commands::save_overlay_position,
             commands::show_overlay_context_menu,
+            commands::show_overlay_submit_menu,
+            commands::change_overlay_submit_default_key_setting,
+            commands::change_overlay_submit_app_rules_setting,
+            commands::upsert_overlay_submit_app_rule,
             commands::open_history_window,
             commands::paste_last_transcript,
             commands::is_portable,
@@ -1415,13 +1419,16 @@ pub fn run(cli_args: CliArgs) {
             _ => {}
         })
         .on_menu_event(|app, event| {
-            if event.id().as_ref() == overlay::OVERLAY_DELETE_RECORDING_MENU_ID {
+            let menu_id = event.id().as_ref();
+            if menu_id == overlay::OVERLAY_DELETE_RECORDING_MENU_ID {
                 let discarded = app
                     .try_state::<Arc<AudioRecordingManager>>()
                     .is_some_and(|rm| rm.discard_active_recording());
                 if !discarded {
                     crate::utils::cancel_current_operation(app);
                 }
+            } else {
+                let _ = overlay::handle_overlay_submit_menu_event(app, menu_id);
             }
         })
         .invoke_handler(invoke_handler)
