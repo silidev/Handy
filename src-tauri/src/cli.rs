@@ -81,4 +81,17 @@ pub struct CliArgs {
     /// Print configured replacement rules (TSV, or JSON with --json) and exit.
     #[arg(long)]
     pub list_replacements: bool,
+
+    /// Import post-processing prompts from a JSON file.
+    /// Defaults to merging (keeping existing entries); pass --replace to overwrite.
+    #[arg(long, value_name = "JSON")]
+    pub import_prompts: Option<PathBuf>,
+
+    /// Export post-processing prompts to a JSON file.
+    #[arg(long, value_name = "JSON")]
+    pub export_prompts: Option<PathBuf>,
+
+    /// Print configured post-processing prompts as JSON and exit.
+    #[arg(long)]
+    pub list_prompts: bool,
 }

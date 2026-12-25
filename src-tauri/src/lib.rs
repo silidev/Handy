@@ -26,6 +26,7 @@ mod paste_tx;
 pub mod portable;
 #[cfg(target_os = "linux")]
 mod primary_selection;
+pub mod prompts_sync;
 mod remote_asr_client;
 pub mod replacements;
 mod secure_input;
@@ -555,7 +556,11 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
                 println!("  {}", d);
             }
         }
-        if args.transcribe_file.is_none() && !args.list_models && !args.list_replacements {
+        if args.transcribe_file.is_none()
+            && !args.list_models
+            && !args.list_replacements
+            && !args.list_prompts
+        {
             return 0;
         }
     }
@@ -596,7 +601,7 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
                 );
             }
         }
-        if args.transcribe_file.is_none() && !args.list_replacements {
+        if args.transcribe_file.is_none() && !args.list_replacements && !args.list_prompts {
             return 0;
         }
     }
@@ -613,6 +618,20 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
             }
         } else {
             print!("{}", replacements::format_tsv(&settings.replacements));
+        }
+        if args.transcribe_file.is_none() && !args.list_prompts {
+            return 0;
+        }
+    }
+
+    if args.list_prompts {
+        let settings = crate::settings::get_settings(app);
+        match prompts_sync::format_prompts_json(&settings.post_process_prompts) {
+            Ok(s) => println!("{}", s),
+            Err(e) => {
+                eprintln!("error: {}", e);
+                return 1;
+            }
         }
         if args.transcribe_file.is_none() {
             return 0;
@@ -968,7 +987,8 @@ pub fn run(cli_args: CliArgs) {
     let headless_mode = cli_args.transcribe_file.is_some()
         || cli_args.list_devices
         || cli_args.list_models
-        || cli_args.list_replacements;
+        || cli_args.list_replacements
+        || cli_args.list_prompts;
 
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default()
@@ -1041,7 +1061,11 @@ pub fn run(cli_args: CliArgs) {
             } else if args.iter().any(|a| a == "--cancel") {
                 crate::utils::cancel_current_operation(app);
             } else if let Ok(parsed) = <CliArgs as clap::Parser>::try_parse_from(&args) {
-                if parsed.import_replacements.is_some() || parsed.export_replacements.is_some() {
+                if parsed.import_replacements.is_some()
+                    || parsed.export_replacements.is_some()
+                    || parsed.import_prompts.is_some()
+                    || parsed.export_prompts.is_some()
+                {
                     if let Some(ref path) = parsed.import_replacements {
                         if let Err(e) = replacements::import_from_file(app, path, parsed.replace) {
                             log::error!("CLI --import-replacements failed: {}", e);
@@ -1050,6 +1074,16 @@ pub fn run(cli_args: CliArgs) {
                     if let Some(ref path) = parsed.export_replacements {
                         if let Err(e) = replacements::export_to_file(app, path) {
                             log::error!("CLI --export-replacements failed: {}", e);
+                        }
+                    }
+                    if let Some(ref path) = parsed.import_prompts {
+                        if let Err(e) = prompts_sync::import_from_file(app, path, parsed.replace) {
+                            log::error!("CLI --import-prompts failed: {}", e);
+                        }
+                    }
+                    if let Some(ref path) = parsed.export_prompts {
+                        if let Err(e) = prompts_sync::export_to_file(app, path) {
+                            log::error!("CLI --export-prompts failed: {}", e);
                         }
                     }
                 } else {
@@ -1116,7 +1150,9 @@ pub fn run(cli_args: CliArgs) {
             // One-shot CLI import/export when no running instance handled it via single_instance.
             if !headless_mode
                 && (cli_args.import_replacements.is_some()
-                    || cli_args.export_replacements.is_some())
+                    || cli_args.export_replacements.is_some()
+                    || cli_args.import_prompts.is_some()
+                    || cli_args.export_prompts.is_some())
             {
                 let mut exit_code = 0;
                 if let Some(ref path) = cli_args.import_replacements {
@@ -1134,6 +1170,27 @@ pub fn run(cli_args: CliArgs) {
                 if let Some(ref path) = cli_args.export_replacements {
                     match replacements::export_to_file(app.handle(), path) {
                         Ok(count) => println!("Exported {} replacement(s) to '{}'.", count, path.display()),
+                        Err(e) => {
+                            eprintln!("error: {}", e);
+                            exit_code = 1;
+                        }
+                    }
+                }
+                if let Some(ref path) = cli_args.import_prompts {
+                    match prompts_sync::import_from_file(app.handle(), path, cli_args.replace) {
+                        Ok(res) => println!(
+                            "Imported {} prompt(s) ({} added, {} updated, {} skipped).",
+                            res.total, res.added, res.updated, res.skipped
+                        ),
+                        Err(e) => {
+                            eprintln!("error: {}", e);
+                            exit_code = 1;
+                        }
+                    }
+                }
+                if let Some(ref path) = cli_args.export_prompts {
+                    match prompts_sync::export_to_file(app.handle(), path) {
+                        Ok(count) => println!("Exported {} prompt(s) to '{}'.", count, path.display()),
                         Err(e) => {
                             eprintln!("error: {}", e);
                             exit_code = 1;
