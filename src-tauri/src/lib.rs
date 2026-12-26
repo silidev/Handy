@@ -766,6 +766,29 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+fn write_running_status(app: &AppHandle) {
+    let Ok(app_data_dir) = app.path().app_data_dir() else {
+        return;
+    };
+    if let Err(e) = std::fs::create_dir_all(&app_data_dir) {
+        log::warn!("Failed to create app data dir for running.json: {}", e);
+        return;
+    }
+    let exe_path = std::env::current_exe()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let payload = serde_json::json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "path": exe_path,
+        "pid": std::process::id(),
+        "startedAt": chrono::Utc::now().to_rfc3339(),
+    });
+    let target = app_data_dir.join("running.json");
+    if let Err(e) = std::fs::write(&target, payload.to_string()) {
+        log::warn!("Failed to write {}: {}", target.display(), e);
+    }
+}
+
 pub fn run(cli_args: CliArgs) {
     // Avoid ggml-metal residency-set teardown assertions when a native engine
     // outlives the Tauri shutdown sequence (#1902). This must happen before
@@ -1246,6 +1269,8 @@ pub fn run(cli_args: CliArgs) {
                 });
                 return Ok(());
             }
+
+            write_running_status(app.handle());
 
             // Create main window programmatically so we can set data_directory
             // for portable mode (redirects WebView2 cache to portable Data dir)
