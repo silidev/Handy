@@ -13,7 +13,9 @@ const iconSize = (
   height: height ?? size ?? 24,
 });
 
-const FilledIcon: React.FC<DikIconProps & { d: string; fillRule?: "evenodd" | "nonzero" }> = ({
+const FilledIcon: React.FC<
+  DikIconProps & { d: string; fillRule?: "evenodd" | "nonzero" | "inherit" }
+> = ({
   d,
   fillRule,
   size,
