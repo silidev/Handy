@@ -598,6 +598,8 @@ impl TranscriptionCoordinator {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut state = CoordinatorState::new();
                 let mut win_guard_active = false;
+                let mut last_session_state = "";
+                sync_session_state_file(&app, &state, &mut last_session_state);
 
                 loop {
                     let cmd = if let Some(deadline) = state.grace_deadline() {
@@ -612,6 +614,7 @@ impl TranscriptionCoordinator {
                                     emit_recording_phase(&app, RecordingPhase::Locked);
                                 }
                                 sync_win_key_guard(&state, &mut win_guard_active);
+                                sync_session_state_file(&app, &state, &mut last_session_state);
                                 continue;
                             }
                             Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -661,7 +664,9 @@ impl TranscriptionCoordinator {
                         emit_recording_phase(&app, RecordingPhase::Locked);
                     }
                     sync_win_key_guard(&state, &mut win_guard_active);
+                    sync_session_state_file(&app, &state, &mut last_session_state);
                 }
+                write_session_state_file(&app, "idle");
                 #[cfg(target_os = "windows")]
                 if win_guard_active {
                     crate::win_key_guard::set_active(false);
@@ -772,6 +777,41 @@ fn sync_win_key_guard(state: &CoordinatorState, active: &mut bool) {
         *active = should_be_active;
         #[cfg(target_os = "windows")]
         crate::win_key_guard::set_active(should_be_active);
+    }
+}
+
+fn write_session_state_file(app: &AppHandle, stage_label: &str) {
+    let Ok(app_data_dir) = app.path().app_data_dir() else {
+        return;
+    };
+    if let Err(e) = std::fs::create_dir_all(&app_data_dir) {
+        warn!("Failed to create app data dir for session-state.json: {e}");
+        return;
+    }
+    let payload = serde_json::json!({
+        "state": stage_label,
+        "pid": std::process::id(),
+        "updatedAt": chrono::Utc::now().to_rfc3339(),
+    });
+    let target = app_data_dir.join("session-state.json");
+    if let Err(e) = std::fs::write(&target, payload.to_string()) {
+        warn!("Failed to write {}: {e}", target.display());
+    }
+}
+
+fn sync_session_state_file(
+    app: &AppHandle,
+    state: &CoordinatorState,
+    last_state: &mut &'static str,
+) {
+    let current = match state.stage {
+        Stage::Idle => "idle",
+        Stage::Recording(_) => "recording",
+        Stage::Processing => "processing",
+    };
+    if current != *last_state {
+        *last_state = current;
+        write_session_state_file(app, current);
     }
 }
 
