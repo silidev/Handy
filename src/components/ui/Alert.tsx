@@ -1,5 +1,6 @@
 import React from "react";
-import { AlertCircle, AlertTriangle, Info, CheckCircle } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle } from "lucide-react";
+import { DikInfoIcon } from "../icons/DikIcons";
 
 type AlertVariant = "error" | "warning" | "info" | "success";
 
@@ -40,7 +41,7 @@ const variantStyles: Record<
 const variantIcons: Record<AlertVariant, React.ElementType> = {
   error: AlertCircle,
   warning: AlertTriangle,
-  info: Info,
+  info: DikInfoIcon,
   success: CheckCircle,
 };
 

@@ -1,8 +1,14 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Cog, FlaskConical, History, Info, Sparkles, Cpu, Replace } from "lucide-react";
+import { FlaskConical, Sparkles, Cpu } from "lucide-react";
 import HandyTextLogo from "./icons/HandyTextLogo";
 import HandyHand from "./icons/HandyHand";
+import {
+  DikHistoryIcon,
+  DikInfoIcon,
+  DikSettingsIcon,
+  DikSwapHorizIcon,
+} from "./icons/DikIcons";
 import { useSettings } from "../hooks/useSettings";
 import {
   GeneralSettings,
@@ -41,7 +47,7 @@ export const SECTIONS_CONFIG = {
   },
   history: {
     labelKey: "sidebar.history",
-    icon: History,
+    icon: DikHistoryIcon,
     component: HistorySettings,
     enabled: () => true,
   },
@@ -53,13 +59,13 @@ export const SECTIONS_CONFIG = {
   },
   replacements: {
     labelKey: "sidebar.replacements",
-    icon: Replace,
+    icon: DikSwapHorizIcon,
     component: ReplacementsSettings,
     enabled: () => true,
   },
   advanced: {
     labelKey: "sidebar.advanced",
-    icon: Cog,
+    icon: DikSettingsIcon,
     component: AdvancedSettings,
     enabled: () => true,
   },
@@ -77,7 +83,7 @@ export const SECTIONS_CONFIG = {
   },
   about: {
     labelKey: "sidebar.about",
-    icon: Info,
+    icon: DikInfoIcon,
     component: AboutSettings,
     enabled: () => true,
   },

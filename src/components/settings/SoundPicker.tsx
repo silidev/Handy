@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { Button } from "../ui/Button";
 import { Dropdown, DropdownOption } from "../ui/Dropdown";
-import { PlayIcon } from "lucide-react";
+import { DikResumeIcon } from "../icons/DikIcons";
 import { SettingContainer } from "../ui/SettingContainer";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useSettings } from "../../hooks/useSettings";
@@ -65,7 +65,7 @@ export const SoundPicker: React.FC<SoundPickerProps> = ({
           onClick={handlePlayBothSounds}
           title="Preview sound theme (plays start then stop)"
         >
-          <PlayIcon className="h-4 w-4" />
+          <DikResumeIcon className="h-4 w-4" />
         </Button>
       </div>
     </SettingContainer>

@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { Check, ChevronDown, Globe } from "lucide-react";
+import { ChevronDown, Globe } from "lucide-react";
+import { DikCheckIcon } from "../icons/DikIcons";
 import { SUPPORTED_LANGUAGES } from "@/i18n";
 import { cjkSubsetFont } from "@/lib/utils/cjkFont";
 
@@ -174,7 +175,7 @@ export const AppLanguageMenu: React.FC<AppLanguageMenuProps> = ({
               >
                 <span className="grid place-items-center text-plum">
                   {selected && (
-                    <Check size={15} strokeWidth={2.5} aria-hidden="true" />
+                    <DikCheckIcon size={15} aria-hidden="true" />
                   )}
                 </span>
                 {/* Span keeps RTL names aligned with the rest. */}

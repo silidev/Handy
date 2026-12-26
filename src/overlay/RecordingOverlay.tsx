@@ -14,6 +14,16 @@ import type {
   StreamWorkKind,
 } from "@/bindings";
 import { NoticeBadgeIcon } from "@/components/icons/NoticeBadgeIcon";
+import {
+  DikCloseIcon,
+  DikEnterIcon,
+  DikHistoryIcon,
+  DikPasteIcon,
+  DikPauseIcon,
+  DikResumeIcon,
+  DikStopIcon,
+  DikTranscribeIcon,
+} from "@/components/icons/DikIcons";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
 import { noticeDisplay } from "@/lib/notices";
 import type { ModelStateEvent } from "@/lib/types/events";
@@ -447,24 +457,7 @@ const RecordingOverlay: React.FC = () => {
         commands.openHistoryWindow().catch(() => {});
       }}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path
-          d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7M2.5 2.7v3h3"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <path
-          d="M8 5v3.2l2.1 1.2"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </svg>
+      <DikHistoryIcon />
     </button>
   );
 
@@ -478,28 +471,7 @@ const RecordingOverlay: React.FC = () => {
         commands.pasteLastTranscript().catch(() => {});
       }}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect
-          x="3.5"
-          y="3.5"
-          width="9"
-          height="10"
-          rx="1.2"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          fill="none"
-        />
-        <rect
-          x="5.8"
-          y="2"
-          width="4.4"
-          height="2.4"
-          rx="0.6"
-          stroke="currentColor"
-          strokeWidth="1.2"
-          fill="var(--s-surface)"
-        />
-      </svg>
+      <DikPasteIcon />
     </button>
   );
 
@@ -533,16 +505,7 @@ const RecordingOverlay: React.FC = () => {
           .catch(() => {});
       }}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path
-          d="M12.5 3.5v4.8a1.2 1.2 0 0 1-1.2 1.2H3.8M6.4 6.8L3.6 9.5l2.8 2.7"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </svg>
+      <DikEnterIcon />
     </button>
   );
 
@@ -557,10 +520,7 @@ const RecordingOverlay: React.FC = () => {
         commands.togglePauseRecording();
       }}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="4.5" y="3.5" width="2.5" height="9" rx="0.8" fill="currentColor" />
-        <rect x="9" y="3.5" width="2.5" height="9" rx="0.8" fill="currentColor" />
-      </svg>
+      {isPaused ? <DikResumeIcon /> : <DikPauseIcon />}
     </button>
   );
 
@@ -578,22 +538,7 @@ const RecordingOverlay: React.FC = () => {
       {pendingPartials > 0 ? (
         <span className="sspinner sx-send-spin" aria-hidden="true" />
       ) : (
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path
-            d="M2.5 6.2v3.6M5 4.2v7.6M7.5 6.2v3.6"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-          <path
-            d="M9.6 8h4.1M11.6 5.8L13.8 8l-2.2 2.2"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </svg>
+        <DikTranscribeIcon />
       )}
     </button>
   );
@@ -609,9 +554,7 @@ const RecordingOverlay: React.FC = () => {
         commands.finishRecording();
       }}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" />
-      </svg>
+      <DikStopIcon />
     </button>
   );
 
@@ -625,14 +568,7 @@ const RecordingOverlay: React.FC = () => {
         commands.cancelOperation();
       }}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path
-          d="M4 4 L12 12 M12 4 L4 12"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-      </svg>
+      <DikCloseIcon />
     </button>
   );
 
@@ -652,7 +588,7 @@ const RecordingOverlay: React.FC = () => {
     </span>
   );
 
-  // history + paste (left) | target app over meter/paused (center) | timer + pause + send + stop (right)
+  // history + paste (left) | target app over meter/paused (center) | timer + pause + send + stop + submit (right)
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase sbase-listen">
       <div className="sbase-l">
@@ -673,10 +609,10 @@ const RecordingOverlay: React.FC = () => {
       </div>
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
-        {showCancel && submitBtn}
         {showCancel && pauseBtn}
         {showCancel && sendBtn}
         {showCancel && stopBtn}
+        {showCancel && submitBtn}
       </div>
     </div>
   );

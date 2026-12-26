@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
-import { Trash2 } from "lucide-react";
+import { DikDeleteIcon } from "../icons/DikIcons";
 import { Dropdown } from "../ui/Dropdown";
 import { SettingContainer } from "../ui/SettingContainer";
 import { useSettings } from "../../hooks/useSettings";
@@ -160,7 +160,7 @@ export const OverlaySubmitSettings: React.FC<OverlaySubmitSettingsProps> =
                       disabled={isUpdating("overlay_submit_app_rules")}
                       className="p-1 text-text/60 hover:text-red-400 cursor-pointer"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <DikDeleteIcon className="w-4 h-4" />
                     </button>
                   </div>
                 ))}

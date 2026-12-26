@@ -7,17 +7,14 @@ import React, {
 } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { readFile } from "@tauri-apps/plugin-fs";
+import { FileAudio, FilePlus, FolderOpen, Star } from "lucide-react";
 import {
-  Check,
-  Copy,
-  FileAudio,
-  FilePlus,
-  FolderOpen,
-  RotateCcw,
-  Star,
-  Trash2,
-  X,
-} from "lucide-react";
+  DikCheckIcon,
+  DikCloseIcon,
+  DikCopyIcon,
+  DikDeleteIcon,
+  DikRetryIcon,
+} from "../../icons/DikIcons";
 import { useTranslation } from "react-i18next";
 import { notify } from "@/stores/noticeStore";
 import {
@@ -486,9 +483,9 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
             title={t("settings.history.copyToClipboard")}
           >
             {showCopied ? (
-              <Check width={16} height={16} />
+              <DikCheckIcon width={16} height={16} />
             ) : (
-              <Copy width={16} height={16} />
+              <DikCopyIcon width={16} height={16} />
             )}
           </IconButton>
           <IconButton
@@ -515,21 +512,21 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
               disabled={cancelling}
               title={t("settings.history.cancelTranscription")}
             >
-              <X width={16} height={16} />
+            <DikCloseIcon width={16} height={16} />
             </IconButton>
           ) : (
             <IconButton
               onClick={() => retryTranscription(entry.id)}
               title={t("settings.history.retranscribe")}
             >
-              <RotateCcw width={16} height={16} />
+              <DikRetryIcon width={16} height={16} />
             </IconButton>
           )}
           <IconButton
             onClick={handleDeleteEntry}
             title={t("settings.history.delete")}
           >
-            <Trash2 width={16} height={16} />
+            <DikDeleteIcon width={16} height={16} />
           </IconButton>
         </div>
       </div>

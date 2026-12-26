@@ -2,7 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { Download, Plus, Upload, X } from "lucide-react";
+import {
+  DikAddIcon,
+  DikCloseIcon,
+  DikDownloadIcon,
+  DikUploadIcon,
+} from "../../icons/DikIcons";
 import { commands, type ReplacementRule } from "@/bindings";
 import { useSettings } from "@/hooks/useSettings";
 import { notify } from "@/stores/noticeStore";
@@ -200,7 +205,7 @@ export const ReplacementsSettings: React.FC = () => {
             disabled={isBusy}
             title={t("settings.replacements.importTooltip")}
           >
-            <Upload className="w-4 h-4 me-1.5" />
+            <DikUploadIcon className="w-4 h-4 me-1.5" />
             {t("settings.replacements.import")}
           </Button>
           <Button
@@ -210,7 +215,7 @@ export const ReplacementsSettings: React.FC = () => {
             disabled={isBusy || rows.length === 0}
             title={t("settings.replacements.exportTooltip")}
           >
-            <Download className="w-4 h-4 me-1.5" />
+            <DikDownloadIcon className="w-4 h-4 me-1.5" />
             {t("settings.replacements.export")}
           </Button>
           <Button
@@ -220,7 +225,7 @@ export const ReplacementsSettings: React.FC = () => {
             disabled={isBusy}
             title={t("settings.replacements.addTooltip")}
           >
-            <Plus className="w-4 h-4 me-1.5" />
+            <DikAddIcon className="w-4 h-4 me-1.5" />
             {t("settings.replacements.add")}
           </Button>
         </div>
@@ -342,7 +347,7 @@ export const ReplacementsSettings: React.FC = () => {
                       aria-label={t("settings.replacements.columns.remove")}
                       className="inline-flex h-7 w-7 items-center justify-center rounded-md text-mid-gray hover:bg-red-500/15 hover:text-red-500 transition-colors cursor-pointer"
                     >
-                      <X className="h-4 w-4" />
+                      <DikCloseIcon className="h-4 w-4" />
                     </button>
                   </td>
                 </tr>

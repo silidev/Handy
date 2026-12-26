@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { RefreshCw } from "lucide-react";
+import { DikRefreshIcon } from "@/components/icons/DikIcons";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useModelStore } from "@/stores/modelStore";
 import {
@@ -31,7 +31,7 @@ const Rescan: React.FC = () => {
         aria-label={t("settings.models.rescan.tooltip")}
         className="ms-[6px] grid size-[22px] cursor-pointer place-items-center rounded-full text-ink-3 hover:bg-wash hover:text-text disabled:cursor-default focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary"
       >
-        <RefreshCw
+        <DikRefreshIcon
           className={`size-[12px] ${rescanning ? "animate-spin" : ""}`}
           aria-hidden="true"
         />

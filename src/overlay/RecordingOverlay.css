@@ -595,6 +595,12 @@
   opacity: 0.4;
   cursor: default;
 }
+.sx-send {
+  color: var(--s-accent);
+}
+.sx-send:hover:not(:disabled) {
+  color: var(--s-accent);
+}
 .sx-send.sending {
   background: var(--s-accent-soft);
   color: var(--s-accent);

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2, Lock, Trash2, X } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
+import { DikCloseIcon, DikDeleteIcon } from "@/components/icons/DikIcons";
 import { DownloadMark } from "@/components/shared/DownloadMark";
 import { Radio } from "@/components/ui/Radio";
 import { Button } from "@/components/ui/Button";
@@ -116,7 +117,7 @@ export const ModelRow: React.FC<{ entry: Entry }> = ({ entry }) => {
           aria-label={label}
           className={slotClass}
         >
-          <X className="size-[14px]" aria-hidden="true" />
+          <DikCloseIcon className="size-[14px]" aria-hidden="true" />
         </button>
       );
     }
@@ -133,7 +134,7 @@ export const ModelRow: React.FC<{ entry: Entry }> = ({ entry }) => {
           aria-label={label}
           className={`${slotClass} opacity-40 transition-opacity group-hover:opacity-100 focus-visible:opacity-100`}
         >
-          <Trash2 className="size-[14px]" aria-hidden="true" />
+          <DikDeleteIcon className="size-[14px]" aria-hidden="true" />
         </button>
       );
     }

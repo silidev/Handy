@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ExternalLink, TriangleAlert, X } from "lucide-react";
+import { ExternalLink, TriangleAlert } from "lucide-react";
+import { DikCloseIcon } from "./icons/DikIcons";
 import { commands, type SecureInputStatus } from "@/bindings";
 
 // Detailed remediation steps live in the docs rather than in the banner
@@ -110,7 +111,7 @@ const SecureInputWarning: React.FC = () => {
             aria-label={t("secureInput.dismiss")}
             className="cursor-pointer rounded p-1.5 text-ink-3 hover:bg-warning-wash hover:text-warning focus:outline-none focus:ring-1 focus:ring-warning"
           >
-            <X className="h-4 w-4" />
+            <DikCloseIcon className="h-4 w-4" />
           </button>
         </div>
       </div>

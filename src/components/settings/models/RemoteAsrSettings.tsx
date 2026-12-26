@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Cloud, Plus, Trash2 } from "lucide-react";
+import {
+  DikAddIcon,
+  DikCloudIcon,
+  DikDeleteIcon,
+} from "@/components/icons/DikIcons";
 import {
   commands,
   type RemoteAsrApiFormat,
@@ -175,7 +179,7 @@ export const RemoteAsrSettings: React.FC = () => {
               onClick={handleAddProfile}
               title={t("settings.models.remote.addProfile")}
             >
-              <Plus className="size-4" aria-hidden="true" />
+              <DikAddIcon className="size-4" aria-hidden="true" />
             </Button>
             {!DEFAULT_PROFILE_IDS.has(activeProfile.id) && (
               <Button
@@ -184,7 +188,7 @@ export const RemoteAsrSettings: React.FC = () => {
                 onClick={handleDeleteProfile}
                 title={t("settings.models.remote.deleteProfile")}
               >
-                <Trash2 className="size-4" aria-hidden="true" />
+                <DikDeleteIcon className="size-4" aria-hidden="true" />
               </Button>
             )}
           </div>
@@ -315,7 +319,7 @@ export const RemoteAsrSettings: React.FC = () => {
               onClick={() => void handleTest()}
               disabled={testing}
             >
-              <Cloud className="mr-1.5 size-4" aria-hidden="true" />
+              <DikCloudIcon className="mr-1.5 size-4" aria-hidden="true" />
               {testing
                 ? t("settings.models.remote.testing")
                 : t("settings.models.remote.testButton")}

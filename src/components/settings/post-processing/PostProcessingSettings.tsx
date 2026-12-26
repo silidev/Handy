@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { RefreshCcw } from "lucide-react";
+import { DikRefreshIcon } from "@/components/icons/DikIcons";
 import { commands, type PostProcessApiFormat } from "@/bindings";
 
 import { Alert } from "../../ui/Alert";
@@ -170,7 +170,7 @@ const PostProcessingSettingsApiComponent: React.FC = () => {
               ariaLabel={t("settings.postProcessing.api.model.refreshModels")}
               className="flex h-10 w-10 items-center justify-center"
             >
-              <RefreshCcw
+              <DikRefreshIcon
                 className={`h-4 w-4 ${state.isFetchingModels ? "animate-spin" : ""}`}
               />
             </ResetButton>

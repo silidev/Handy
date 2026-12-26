@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { X } from "lucide-react";
+import { DikCloseIcon } from "../icons/DikIcons";
 import type { NoticeLevel } from "@/bindings";
 import { NoticeBadgeIcon } from "@/components/icons/NoticeBadgeIcon";
 import { noticeDisplay } from "@/lib/notices";
@@ -52,7 +52,7 @@ const NoticeRow: React.FC<NoticeRowProps> = ({
         onClick={onDismiss}
         className="-me-1 -mt-0.5 shrink-0 cursor-pointer rounded-md p-1 text-ink-3 transition-colors hover:text-text focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary"
       >
-        <X className="h-3.5 w-3.5" />
+        <DikCloseIcon className="h-3.5 w-3.5" />
       </button>
     </div>
   );

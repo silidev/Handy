@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@/stores/noticeStore";
-import { Loader2, Trash2, TriangleAlert } from "lucide-react";
+import { Loader2, TriangleAlert } from "lucide-react";
+import { DikDeleteIcon } from "@/components/icons/DikIcons";
 import { Button } from "../../ui/Button";
 import { commands, type RetiredModel } from "@/bindings";
 import { useModelStore } from "@/stores/modelStore";
@@ -69,7 +70,7 @@ const RetiredModelsNotice: React.FC = () => {
         {deleting ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
         ) : (
-          <Trash2 className="w-3.5 h-3.5" />
+          <DikDeleteIcon className="w-3.5 h-3.5" />
         )}
         {t("settings.models.retiredNotice.delete")}
       </Button>
